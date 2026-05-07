@@ -1,0 +1,314 @@
+{% extends 'base.html' %}
+
+{% block title %}Platform Settings - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .settings-container {
+        max-width: 800px;
+        margin: 0 auto;
+    }
+    
+    .settings-card {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        margin-bottom: 2rem;
+    }
+    
+    .settings-header {
+        border-bottom: 2px solid #e2e8f0;
+        padding-bottom: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    
+    .settings-header h2 {
+        color: #1e293b;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .settings-header p {
+        color: #64748b;
+        margin: 0;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-label {
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    
+    .form-control {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+    }
+    
+    .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .form-text {
+        display: block;
+        margin-top: 0.5rem;
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+    
+    .input-group-text {
+        background-color: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        font-weight: 600;
+    }
+    
+    .input-group .form-control {
+        border-left: none;
+    }
+    
+    .input-group .form-control:focus {
+        border-left-color: #667eea;
+    }
+    
+    .button-group {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid #e2e8f0;
+    }
+    
+    .btn-save {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        font-weight: 600;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        flex: 1;
+    }
+    
+    .btn-save:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        color: white;
+    }
+    
+    .btn-cancel {
+        background-color: #e2e8f0;
+        border: none;
+        color: #475569;
+        font-weight: 600;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .btn-cancel:hover {
+        background-color: #cbd5e1;
+        color: #1e293b;
+    }
+    
+    .info-box {
+        background-color: #eff6ff;
+        border-left: 4px solid #3b82f6;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+    }
+    
+    .info-box i {
+        color: #3b82f6;
+        margin-right: 0.5rem;
+    }
+    
+    .info-box p {
+        margin: 0;
+        color: #1e40af;
+    }
+    
+    .last-updated {
+        background-color: #f8fafc;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-top: 2rem;
+        border-left: 4px solid #64748b;
+    }
+    
+    .last-updated-label {
+        color: #64748b;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.5rem;
+    }
+    
+    .last-updated-info {
+        color: #1e293b;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="settings-container">
+        <!-- Page Header -->
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Platform Settings</h1>
+            <p class="text-muted">Manage global platform configuration and settings</p>
+        </div>
+        
+        <!-- Info Box -->
+        <div class="info-box">
+            <i class="bi bi-info-circle"></i>
+            <p>These settings apply across the entire platform and affect all users and transactions.</p>
+        </div>
+        
+        <!-- Settings Form -->
+        <div class="settings-card">
+            <div class="settings-header">
+                <h2>General Settings</h2>
+                <p>Configure basic platform information</p>
+            </div>
+            
+            <form method="post" class="settings-form">
+                {% csrf_token %}
+                
+                <!-- Site Name -->
+                <div class="form-group">
+                    <label for="site_name" class="form-label">
+                        <i class="bi bi-globe"></i> Platform Name
+                    </label>
+                    <input type="text" id="site_name" name="site_name" class="form-control" 
+                           value="{{ settings.site_name }}" required>
+                    <small class="form-text">The name of your platform displayed throughout the site</small>
+                </div>
+                
+                <!-- Support Email -->
+                <div class="form-group">
+                    <label for="support_email" class="form-label">
+                        <i class="bi bi-envelope"></i> Support Email
+                    </label>
+                    <input type="email" id="support_email" name="support_email" class="form-control" 
+                           value="{{ settings.support_email }}" required>
+                    <small class="form-text">Email address for user support inquiries</small>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Financial Settings -->
+        <div class="settings-card">
+            <div class="settings-header">
+                <h2>Financial Settings</h2>
+                <p>Configure instructor payouts and revenue sharing</p>
+            </div>
+            
+            <form method="post" class="settings-form">
+                {% csrf_token %}
+                
+                <!-- Instructor Commission -->
+                <div class="form-group">
+                    <label for="instructor_commission_percentage" class="form-label">
+                        <i class="bi bi-percent"></i> Instructor Commission Percentage
+                    </label>
+                    <div class="input-group">
+                        <input type="number" id="instructor_commission_percentage" 
+                               name="instructor_commission_percentage" class="form-control" 
+                               value="{{ settings.instructor_commission_percentage }}" 
+                               min="0" max="100" step="0.01" required>
+                        <span class="input-group-text">%</span>
+                    </div>
+                    <small class="form-text">
+                        Percentage of course revenue that goes to instructors (0-100).
+                        <br>
+                        <strong>Example:</strong> If set to 70%, instructors receive 70% and platform keeps 30%.
+                    </small>
+                </div>
+                
+                <!-- Minimum Payout Amount -->
+                <div class="form-group">
+                    <label for="minimum_payout_amount" class="form-label">
+                        <i class="bi bi-cash-coin"></i> Minimum Payout Amount
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text">$</span>
+                        <input type="number" id="minimum_payout_amount" 
+                               name="minimum_payout_amount" class="form-control" 
+                               value="{{ settings.minimum_payout_amount }}" 
+                               min="0" step="0.01" required>
+                    </div>
+                    <small class="form-text">
+                        Minimum amount instructors must accumulate before requesting a payout.
+                        <br>
+                        <strong>Example:</strong> If set to $50, instructors can only request payouts when they have at least $50 available.
+                    </small>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Save Button -->
+        <div class="settings-card">
+            <form method="post">
+                {% csrf_token %}
+                
+                <input type="hidden" name="site_name" value="{{ settings.site_name }}">
+                <input type="hidden" name="support_email" value="{{ settings.support_email }}">
+                <input type="hidden" name="instructor_commission_percentage" value="{{ settings.instructor_commission_percentage }}">
+                <input type="hidden" name="minimum_payout_amount" value="{{ settings.minimum_payout_amount }}">
+                
+                <div class="button-group">
+                    <button type="submit" class="btn btn-save">
+                        <i class="bi bi-check-circle"></i> Save Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Last Updated Info -->
+        {% if settings.updated_at %}
+        <div class="last-updated">
+            <div class="last-updated-label">Last Updated</div>
+            <div class="last-updated-info">
+                <i class="bi bi-calendar-event"></i> {{ settings.updated_at|date:"F d, Y \a\t H:i" }}
+                {% if settings.updated_by %}
+                <br>
+                <i class="bi bi-person"></i> By {{ settings.updated_by.get_full_name }}
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Form submission handler
+    document.querySelectorAll('.settings-form').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            // Collect all form data
+            const formData = new FormData(this);
+            
+            // Update hidden inputs in the save form
+            document.querySelector('input[name="site_name"]').value = formData.get('site_name') || '{{ settings.site_name }}';
+            document.querySelector('input[name="support_email"]').value = formData.get('support_email') || '{{ settings.support_email }}';
+            document.querySelector('input[name="instructor_commission_percentage"]').value = formData.get('instructor_commission_percentage') || '{{ settings.instructor_commission_percentage }}';
+            document.querySelector('input[name="minimum_payout_amount"]').value = formData.get('minimum_payout_amount') || '{{ settings.minimum_payout_amount }}';
+        });
+    });
+</script>
+{% endblock %}

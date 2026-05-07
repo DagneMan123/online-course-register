@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+
+{% block title %}Quiz Questions - {{ lesson.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-lg-10 offset-lg-1">
+            <!-- Header -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div>
+                        <h1 class="mb-1">{{ lesson.title }}</h1>
+                        <p class="text-muted mb-0">
+                            <i class="bi bi-question-circle"></i> Quiz Questions ({{ questions.count }})
+                        </p>
+                    </div>
+                    <a href="{% url 'manage_curriculum' course.id %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> Back to Curriculum
+                    </a>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <!-- Quiz Info Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Passing Score</p>
+                            <h5 class="mb-0">{{ quiz.passing_score }}%</h5>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Total Questions</p>
+                            <h5 class="mb-0">{{ questions.count }}</h5>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="d-flex gap-2">
+                        <a href="{% url 'add_question' quiz.id %}" class="btn btn-sm btn-primary">
+                            <i class="bi bi-plus-circle"></i> Add Question
+                        </a>
+                        <a href="{% url 'manage_quiz_questions' quiz.id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-gear"></i> Quiz Settings
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Questions List -->
+            {% if questions %}
+                <div class="questions-container">
+                    {% for question in questions %}
+                        <div class="card border-0 shadow-sm mb-4">
+                            <div class="card-header bg-light">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <div class="d-flex align-items-center">
+                                        <span class="badge bg-primary me-3">Q{{ question.order }}</span>
+                                        <h6 class="mb-0">{{ question.text }}</h6>
+                                    </div>
+                                    <div class="d-flex gap-2">
+                                        <a href="{% url 'edit_question' question.id %}" class="btn btn-sm btn-outline-primary" title="Edit question">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <form method="post" action="{% url 'delete_question' question.id %}" style="display: inline;" onsubmit="return confirm('Delete this question?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete question">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <!-- Options -->
+                                <div class="options-list">
+                                    {% for option in question.options.all %}
+                                        <div class="option-item mb-3 p-3 border rounded {% if option.is_correct %}bg-success bg-opacity-10 border-success{% else %}bg-light{% endif %}">
+                                            <div class="d-flex align-items-start">
+                                                <div class="flex-grow-1">
+                                                    <div class="d-flex align-items-center mb-2">
+                                                        <span class="badge {% if option.is_correct %}bg-success{% else %}bg-secondary{% endif %} me-2">
+                                                            {{ option.get_letter_display }}
+                                                        </span>
+                                                        <span class="fw-500">{{ option.text }}</span>
+                                                        {% if option.is_correct %}
+                                                            <span class="badge bg-success ms-2">
+                                                                <i class="bi bi-check-circle"></i> Correct
+                                                            </span>
+                                                        {% endif %}
+                                                    </div>
+                                                    {% if option.explanation %}
+                                                        <p class="text-muted small mb-0">
+                                                            <i class="bi bi-info-circle"></i> {{ option.explanation }}
+                                                        </p>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+
+                                <!-- AI Generated Badge -->
+                                {% if question.is_ai_generated %}
+                                    <div class="mt-3">
+                                        <span class="badge bg-info">
+                                            <i class="bi bi-sparkles"></i> AI Generated
+                                        </span>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center py-5">
+                        <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                        <p class="text-muted mt-3">No questions yet. Add your first question to get started!</p>
+                        <a href="{% url 'add_question' quiz.id %}" class="btn btn-primary mt-3">
+                            <i class="bi bi-plus-circle"></i> Add Question
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.option-item {
+    transition: all 0.2s ease;
+}
+
+.option-item:hover {
+    transform: translateX(5px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.questions-container {
+    animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+</style>
+{% endblock %}

@@ -1,0 +1,263 @@
+{% extends 'base.html' %}
+
+{% block title %}Quiz Drill-down - {{ student.get_full_name }} - EduFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .quiz-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border-left: 4px solid #667eea;
+    }
+    
+    .quiz-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+    }
+    
+    .quiz-card.passed {
+        border-left-color: #28a745;
+    }
+    
+    .quiz-card.failed {
+        border-left-color: #dc3545;
+    }
+    
+    .answer-item {
+        padding: 0.75rem;
+        margin-bottom: 0.5rem;
+        border-radius: 8px;
+        border: 2px solid #e9ecef;
+        transition: all 0.3s ease;
+    }
+    
+    .answer-item.correct {
+        background-color: #d4edda;
+        border-color: #28a745;
+    }
+    
+    .answer-item.incorrect {
+        background-color: #f8d7da;
+        border-color: #dc3545;
+    }
+    
+    .question-number {
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 14px;
+    }
+    
+    .score-badge {
+        font-size: 1.5rem;
+        padding: 0.75rem 1.5rem;
+    }
+    
+    .student-info-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+    }
+    
+    .avatar-large {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 2rem;
+        text-transform: uppercase;
+        border: 3px solid white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-bar-chart-line"></i> Quiz Performance Drill-down
+            </h1>
+            <p class="text-muted">Detailed quiz analysis for {{ student.get_full_name }}</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left"></i> Back to Analytics
+            </a>
+        </div>
+    </div>
+
+    <!-- Student Info Card -->
+    <div class="card student-info-card mb-4">
+        <div class="row align-items-center">
+            <div class="col-auto">
+                <div class="avatar-large">
+                    {{ student.first_name|first|default:student.username|first }}
+                </div>
+            </div>
+            <div class="col">
+                <h3 class="mb-1">{{ student.get_full_name|default:student.username }}</h3>
+                <p class="mb-1"><i class="bi bi-envelope"></i> {{ student.email }}</p>
+                <p class="mb-0"><i class="bi bi-book"></i> <strong>Course:</strong> {{ course.title }}</p>
+            </div>
+            <div class="col-auto text-end">
+                <div class="mb-2">
+                    <h5 class="mb-0">{{ quiz_performance|length }}</h5>
+                    <small>Quiz{{ quiz_performance|length|pluralize:"zes" }} Taken</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Performance Cards -->
+    {% if quiz_performance %}
+        <div class="row">
+            {% for quiz_data in quiz_performance %}
+                <div class="col-12 mb-4">
+                    <div class="card quiz-card {% if quiz_data.is_passed %}passed{% else %}failed{% endif %}">
+                        <div class="card-header bg-light">
+                            <div class="row align-items-center">
+                                <div class="col-md-6">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-patch-question"></i> 
+                                        {{ quiz_data.lesson.title }} - Quiz
+                                    </h5>
+                                    <small class="text-muted">Lesson {{ quiz_data.lesson.order }}</small>
+                                </div>
+                                <div class="col-md-6 text-end">
+                                    <span class="badge score-badge {% if quiz_data.is_passed %}bg-success{% else %}bg-danger{% endif %}">
+                                        {{ quiz_data.best_score }}%
+                                    </span>
+                                    {% if quiz_data.is_passed %}
+                                        <span class="badge bg-success ms-2">
+                                            <i class="bi bi-check-circle"></i> Passed
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger ms-2">
+                                            <i class="bi bi-x-circle"></i> Failed
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- Quiz Stats -->
+                            <div class="row mb-4">
+                                <div class="col-md-3">
+                                    <div class="text-center p-3 bg-light rounded">
+                                        <h4 class="text-success mb-0">{{ quiz_data.correct_count }}</h4>
+                                        <small class="text-muted">Correct Answers</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="text-center p-3 bg-light rounded">
+                                        <h4 class="text-danger mb-0">{{ quiz_data.wrong_count }}</h4>
+                                        <small class="text-muted">Wrong Answers</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="text-center p-3 bg-light rounded">
+                                        <h4 class="text-info mb-0">{{ quiz_data.total_questions }}</h4>
+                                        <small class="text-muted">Total Questions</small>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="text-center p-3 bg-light rounded">
+                                        <h4 class="text-warning mb-0">{{ quiz_data.total_attempts }}</h4>
+                                        <small class="text-muted">Attempt{{ quiz_data.total_attempts|pluralize }}</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Question-by-Question Breakdown -->
+                            <h6 class="mb-3">
+                                <i class="bi bi-list-check"></i> Question-by-Question Analysis
+                            </h6>
+                            
+                            {% for answer in quiz_data.answers %}
+                                <div class="answer-item {% if answer.is_correct %}correct{% else %}incorrect{% endif %}">
+                                    <div class="d-flex align-items-start">
+                                        <div class="question-number me-3">
+                                            {{ forloop.counter }}
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                                <strong>{{ answer.question.text }}</strong>
+                                                {% if answer.is_correct %}
+                                                    <span class="badge bg-success">
+                                                        <i class="bi bi-check-circle"></i> Correct
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-x-circle"></i> Wrong
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                            
+                                            <div class="ms-3">
+                                                <p class="mb-1">
+                                                    <strong>Student's Answer:</strong> 
+                                                    <span class="{% if not answer.is_correct %}text-danger{% endif %}">
+                                                        {% if answer.selected_option %}
+                                                            {{ answer.selected_option.text }}
+                                                        {% else %}
+                                                            <em class="text-muted">No answer selected</em>
+                                                        {% endif %}
+                                                    </span>
+                                                </p>
+                                                
+                                                {% if not answer.is_correct %}
+                                                    <p class="mb-0 text-success">
+                                                        <strong>Correct Answer:</strong> 
+                                                        {% for option in answer.question.options.all %}
+                                                            {% if option.is_correct %}
+                                                                {{ option.text }}
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    </p>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+
+                            <!-- Attempt Info -->
+                            <div class="mt-3 p-3 bg-light rounded">
+                                <small class="text-muted">
+                                    <i class="bi bi-clock"></i> Best attempt recorded on: 
+                                    <strong>{{ quiz_data.attempted_at|date:"F d, Y \a\t h:i A" }}</strong>
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-clipboard-x" style="font-size: 3rem; color: #ccc;"></i>
+                <p class="text-muted mt-3">
+                    This student hasn't taken any quizzes in this course yet.
+                </p>
+                <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-primary">
+                    <i class="bi bi-arrow-left"></i> Back to Analytics
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

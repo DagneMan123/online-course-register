@@ -1,0 +1,270 @@
+{% extends 'base.html' %}
+
+{% block title %}Submit Support Ticket - {{ site_name|default:"EduFlow" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .ticket-form-container {
+        max-width: 700px;
+        margin: 0 auto;
+    }
+    
+    .form-card {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        margin-bottom: 2rem;
+    }
+    
+    .form-header {
+        margin-bottom: 2rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    
+    .form-header h2 {
+        color: #1e293b;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .form-header p {
+        color: #64748b;
+        margin: 0;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-label {
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    
+    .form-control,
+    .form-select {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+    }
+    
+    .form-control:focus,
+    .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    textarea.form-control {
+        resize: vertical;
+        min-height: 150px;
+    }
+    
+    .form-text {
+        display: block;
+        margin-top: 0.5rem;
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+    
+    .button-group {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2rem;
+    }
+    
+    .btn-submit {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        font-weight: 600;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        flex: 1;
+    }
+    
+    .btn-submit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    
+    .btn-cancel {
+        background-color: #e2e8f0;
+        border: none;
+        color: #475569;
+        font-weight: 600;
+        padding: 0.75rem 2rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .btn-cancel:hover {
+        background-color: #cbd5e1;
+        color: #1e293b;
+    }
+    
+    .info-box {
+        background-color: #eff6ff;
+        border-left: 4px solid #3b82f6;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 2rem;
+    }
+    
+    .info-box i {
+        color: #3b82f6;
+        margin-right: 0.5rem;
+    }
+    
+    .info-box p {
+        margin: 0;
+        color: #1e40af;
+    }
+    
+    .priority-hint {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+    
+    .priority-item {
+        padding: 0.75rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        text-align: center;
+    }
+    
+    .priority-low {
+        background-color: #dbeafe;
+        color: #1e40af;
+    }
+    
+    .priority-medium {
+        background-color: #fef3c7;
+        color: #92400e;
+    }
+    
+    .priority-high {
+        background-color: #fed7aa;
+        color: #92400e;
+    }
+    
+    .priority-urgent {
+        background-color: #fee2e2;
+        color: #991b1b;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="ticket-form-container">
+        <!-- Page Header -->
+        <div class="mb-4">
+            <h1 class="h3 mb-1">Submit Support Ticket</h1>
+            <p class="text-muted">We're here to help! Describe your issue and we'll get back to you as soon as possible.</p>
+        </div>
+        
+        <!-- Info Box -->
+        <div class="info-box">
+            <i class="bi bi-info-circle"></i>
+            <p>Please provide as much detail as possible to help us resolve your issue faster.</p>
+        </div>
+        
+        <!-- Form -->
+        <div class="form-card">
+            <div class="form-header">
+                <h2>New Support Ticket</h2>
+                <p>Fill out the form below to submit your issue</p>
+            </div>
+            
+            <form method="post" class="ticket-form">
+                {% csrf_token %}
+                
+                <!-- Subject -->
+                <div class="form-group">
+                    <label for="id_subject" class="form-label">
+                        <i class="bi bi-chat-left-text"></i> Subject
+                    </label>
+                    {{ form.subject }}
+                    {% if form.subject.errors %}
+                    <div class="alert alert-danger mt-2">
+                        {{ form.subject.errors.0 }}
+                    </div>
+                    {% endif %}
+                    <small class="form-text">Brief description of your issue</small>
+                </div>
+                
+                <!-- Description -->
+                <div class="form-group">
+                    <label for="id_description" class="form-label">
+                        <i class="bi bi-file-text"></i> Description
+                    </label>
+                    {{ form.description }}
+                    {% if form.description.errors %}
+                    <div class="alert alert-danger mt-2">
+                        {{ form.description.errors.0 }}
+                    </div>
+                    {% endif %}
+                    <small class="form-text">Provide detailed information about your issue</small>
+                </div>
+                
+                <!-- Priority -->
+                <div class="form-group">
+                    <label for="id_priority" class="form-label">
+                        <i class="bi bi-exclamation-circle"></i> Priority Level
+                    </label>
+                    {{ form.priority }}
+                    {% if form.priority.errors %}
+                    <div class="alert alert-danger mt-2">
+                        {{ form.priority.errors.0 }}
+                    </div>
+                    {% endif %}
+                    
+                    <div class="priority-hint">
+                        <div class="priority-item priority-low">
+                            <strong>Low</strong><br>
+                            <small>General inquiry</small>
+                        </div>
+                        <div class="priority-item priority-medium">
+                            <strong>Medium</strong><br>
+                            <small>Minor issue</small>
+                        </div>
+                        <div class="priority-item priority-high">
+                            <strong>High</strong><br>
+                            <small>Important issue</small>
+                        </div>
+                        <div class="priority-item priority-urgent">
+                            <strong>Urgent</strong><br>
+                            <small>Critical issue</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Buttons -->
+                <div class="button-group">
+                    <button type="submit" class="btn-submit">
+                        <i class="bi bi-send"></i> Submit Ticket
+                    </button>
+                    <a href="{% url 'user_tickets' %}" class="btn-cancel">
+                        <i class="bi bi-x-circle"></i> Cancel
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

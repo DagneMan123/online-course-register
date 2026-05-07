@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Home - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row align-items-center">
+        <div class="col-lg-6">
+            <h1 class="display-4 fw-bold mb-4">
+                Welcome to <span style="color: var(--primary-color);">EduFlow</span>
+            </h1>
+            <p class="lead mb-4">
+                The professional online course registration and learning management system. 
+                Discover courses, learn from experts, and grow your skills.
+            </p>
+            <div class="d-flex gap-3">
+                <a href="{% url 'student_dashboard' %}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-play-circle"></i> Start Learning
+                </a>
+                <a href="{% url 'instructor_dashboard' %}" class="btn btn-outline-primary btn-lg">
+                    <i class="bi bi-pencil-square"></i> Create Course
+                </a>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="text-center">
+                <i class="bi bi-book-half" style="font-size: 10rem; color: var(--primary-color); opacity: 0.1;"></i>
+            </div>
+        </div>
+    </div>
+
+    <hr class="my-5">
+
+    <div class="row mt-5">
+        <div class="col-md-4 mb-4">
+            <div class="card text-center">
+                <div class="card-body p-4">
+                    <i class="bi bi-mortarboard" style="font-size: 3rem; color: var(--primary-color);"></i>
+                    <h5 class="card-title mt-3">Learn</h5>
+                    <p class="card-text">Access thousands of courses from expert instructors worldwide.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card text-center">
+                <div class="card-body p-4">
+                    <i class="bi bi-person-check" style="font-size: 3rem; color: var(--secondary-color);"></i>
+                    <h5 class="card-title mt-3">Teach</h5>
+                    <p class="card-text">Share your knowledge and create engaging courses for students.</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card text-center">
+                <div class="card-body p-4">
+                    <i class="bi bi-graph-up" style="font-size: 3rem; color: var(--success-color);"></i>
+                    <h5 class="card-title mt-3">Grow</h5>
+                    <p class="card-text">Track progress and achieve your learning goals with analytics.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

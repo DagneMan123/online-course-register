@@ -1,0 +1,300 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Categories - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-tag"></i> Manage Categories
+            </h1>
+            <p class="text-muted">Create and manage course categories</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'admin_portal' %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Back to Admin
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body py-3">
+                    <i class="bi bi-tag text-primary" style="font-size: 2rem;"></i>
+                    <h3 class="mt-2">{{ total_categories }}</h3>
+                    <p class="text-muted mb-0">Total Categories</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body py-3">
+                    <i class="bi bi-book text-success" style="font-size: 2rem;"></i>
+                    <h3 class="mt-2">{{ total_courses }}</h3>
+                    <p class="text-muted mb-0">Total Courses</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body py-3">
+                    <i class="bi bi-check-circle text-info" style="font-size: 2rem;"></i>
+                    <h3 class="mt-2">{{ categories_with_courses }}</h3>
+                    <p class="text-muted mb-0">Active Categories</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body py-3">
+                    <i class="bi bi-plus-circle text-warning" style="font-size: 2rem;"></i>
+                    <h3 class="mt-2">{{ total_categories|add:"-"|add:categories_with_courses }}</h3>
+                    <p class="text-muted mb-0">Empty Categories</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add New Category -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-plus-circle"></i> Add New Category
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="post" id="addCategoryForm">
+                {% csrf_token %}
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label for="name" class="form-label">Category Name *</label>
+                        <input type="text" class="form-control" id="name" name="name" 
+                               placeholder="e.g., programming" required
+                               title="Category name will be auto-capitalized">
+                        <small class="text-muted">Will be auto-capitalized when saved</small>
+                    </div>
+                    <div class="col-md-5 mb-3">
+                        <label for="description" class="form-label">Description</label>
+                        <input type="text" class="form-control" id="description" name="description" 
+                               placeholder="Brief description of this category">
+                    </div>
+                    <div class="col-md-2 mb-3">
+                        <label for="icon" class="form-label">Icon</label>
+                        <input type="text" class="form-control" id="icon" name="icon" 
+                               placeholder="folder" value="folder">
+                        <small class="text-muted">Bootstrap icon name</small>
+                    </div>
+                    <div class="col-md-1 mb-3 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-plus-circle"></i> Add
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Categories List -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-list"></i> All Categories ({{ categories.count }})
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if categories %}
+                <div class="row">
+                    {% for category in categories %}
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="card h-100 {% if category.course_count > 0 %}border-success{% else %}border-light{% endif %}">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <div>
+                                            <h5 class="card-title">
+                                                <i class="bi bi-{{ category.icon }}"></i> {{ category.name }}
+                                            </h5>
+                                        </div>
+                                        <form method="post" action="{% url 'delete_category' category.id %}" 
+                                              style="display: inline;" 
+                                              onsubmit="return confirmDelete('{{ category.name }}', {{ category.course_count }});">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-danger" 
+                                                    title="Delete category">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                    
+                                    <p class="card-text text-muted">{{ category.description|default:"No description" }}</p>
+                                    
+                                    <div class="mt-3 pt-3 border-top">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <small class="text-muted">
+                                                <i class="bi bi-book"></i> 
+                                                <strong>{{ category.course_count }}</strong> 
+                                                course{{ category.course_count|pluralize }}
+                                            </small>
+                                            {% if category.course_count > 0 %}
+                                                <span class="badge bg-success">Active</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">Empty</span>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i> No categories yet. Create one above!
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Bootstrap Icons Reference -->
+    <div class="card mt-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-info-circle"></i> Popular Bootstrap Icons
+            </h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-3">Use any Bootstrap icon name. Here are some popular ones:</p>
+            <div class="row">
+                <div class="col-md-3">
+                    <ul class="list-unstyled">
+                        <li><code>code</code> - Programming</li>
+                        <li><code>palette</code> - Design</li>
+                        <li><code>briefcase</code> - Business</li>
+                        <li><code>flask</code> - Science</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <ul class="list-unstyled">
+                        <li><code>book</code> - Books</li>
+                        <li><code>music-note</code> - Music</li>
+                        <li><code>camera</code> - Photography</li>
+                        <li><code>pencil</code> - Writing</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <ul class="list-unstyled">
+                        <li><code>controller</code> - Gaming</li>
+                        <li><code>heart</code> - Health</li>
+                        <li><code>globe</code> - Languages</li>
+                        <li><code>calculator</code> - Math</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <ul class="list-unstyled">
+                        <li><code>folder</code> - General</li>
+                        <li><code>star</code> - Featured</li>
+                        <li><code>lightning</code> - Advanced</li>
+                        <li><code>award</code> - Certification</li>
+                    </ul>
+                </div>
+            </div>
+            <p class="text-muted mt-3 mb-0">
+                <small>Find more icons at <a href="https://icons.getbootstrap.com/" target="_blank">Bootstrap Icons</a></small>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+function confirmDelete(categoryName, courseCount) {
+    let message = `Are you sure you want to delete the category "${categoryName}"?`;
+    
+    if (courseCount > 0) {
+        message += `\n\nThis category has ${courseCount} course${courseCount > 1 ? 's' : ''} linked to it. `;
+        message += `Deleting this category may affect those courses and they may need to be recategorized.`;
+    }
+    
+    message += `\n\nThis action cannot be undone.`;
+    
+    return confirm(message);
+}
+
+// Auto-capitalize category name as user types
+document.getElementById('name').addEventListener('input', function(e) {
+    // Show preview of how it will be capitalized
+    const originalValue = e.target.value;
+    const capitalizedValue = originalValue.split(' ').map(word => 
+        word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+    ).join(' ');
+    
+    // Update placeholder to show what it will become
+    if (originalValue && originalValue !== capitalizedValue) {
+        e.target.setAttribute('title', `Will be saved as: "${capitalizedValue}"`);
+    } else {
+        e.target.setAttribute('title', 'Category name will be auto-capitalized');
+    }
+});
+
+// Form validation
+document.getElementById('addCategoryForm').addEventListener('submit', function(e) {
+    const name = document.getElementById('name').value.trim();
+    const icon = document.getElementById('icon').value.trim();
+    
+    if (!name) {
+        alert('Category name is required!');
+        e.preventDefault();
+        return false;
+    }
+    
+    if (name.length < 2) {
+        alert('Category name must be at least 2 characters long!');
+        e.preventDefault();
+        return false;
+    }
+    
+    if (!icon) {
+        document.getElementById('icon').value = 'folder';
+    }
+    
+    return true;
+});
+</script>
+
+<style>
+.card.border-success {
+    border-width: 2px !important;
+}
+
+.badge {
+    font-size: 0.75em;
+}
+
+.card-title {
+    color: #495057;
+}
+
+.card-title i {
+    margin-right: 0.5rem;
+}
+
+/* Statistics cards styling */
+.card .card-body h3 {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+/* Form styling */
+.form-control:focus {
+    border-color: #6f42c1;
+    box-shadow: 0 0 0 0.2rem rgba(111, 66, 193, 0.25);
+}
+
+/* Delete button hover effect */
+.btn-danger:hover {
+    transform: scale(1.05);
+    transition: transform 0.2s ease;
+}
+</style>
+{% endblock %}

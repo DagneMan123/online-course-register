@@ -1,0 +1,410 @@
+{% extends 'base.html' %}
+
+{% block title %}Instructor Verifications - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-shield-check"></i> Instructor Verifications
+            </h1>
+            <p class="text-muted">Review and approve pending instructor applications</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <div class="d-flex gap-2 justify-content-end">
+                <span class="badge bg-warning">
+                    <i class="bi bi-clock"></i> {{ total_pending }} Pending
+                </span>
+                <span class="badge bg-success">
+                    <i class="bi bi-check-circle"></i> {{ total_verified }} Verified
+                </span>
+                <span class="badge bg-info">
+                    <i class="bi bi-exclamation-triangle"></i> {{ total_action_required }} Action Required
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {% if pending_instructors %}
+        <!-- Pending Instructors Table -->
+        <div class="card">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <i class="bi bi-hourglass-split"></i> Pending Instructor Applications
+                    <span class="badge bg-warning ms-2">{{ total_pending }}</span>
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-3">
+                                    <i class="bi bi-person"></i> Instructor
+                                </th>
+                                <th>
+                                    <i class="bi bi-envelope"></i> Contact
+                                </th>
+                                <th>
+                                    <i class="bi bi-file-text"></i> Biography
+                                </th>
+                                <th>
+                                    <i class="bi bi-calendar"></i> Applied
+                                </th>
+                                <th class="text-center">
+                                    <i class="bi bi-gear"></i> Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for instructor in pending_instructors %}
+                                <tr id="instructor-row-{{ instructor.id }}">
+                                    <td class="ps-3">
+                                        <div class="d-flex align-items-center">
+                                            {% if instructor.profile_picture %}
+                                                <img src="{{ instructor.profile_picture.url }}" 
+                                                     alt="Profile" 
+                                                     class="rounded-circle me-3" 
+                                                     style="width: 50px; height: 50px; object-fit: cover;">
+                                            {% else %}
+                                                <div class="bg-secondary rounded-circle me-3 d-flex align-items-center justify-content-center" 
+                                                     style="width: 50px; height: 50px;">
+                                                    <i class="bi bi-person text-white" style="font-size: 1.2rem;"></i>
+                                                </div>
+                                            {% endif %}
+                                            <div>
+                                                <strong>{{ instructor.get_full_name|default:instructor.username }}</strong>
+                                                {% if not instructor.get_full_name %}
+                                                    <br><small class="text-muted">@{{ instructor.username }}</small>
+                                                {% endif %}
+                                                <br><span class="badge bg-info">
+                                                    <i class="bi bi-person-workspace"></i> Instructor
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            <strong>{{ instructor.email }}</strong>
+                                            {% if instructor.phone_number %}
+                                                <br><small class="text-muted">
+                                                    <i class="bi bi-telephone"></i> {{ instructor.phone_number }}
+                                                </small>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div style="max-width: 300px;">
+                                            {% if instructor.bio %}
+                                                <p class="mb-1">{{ instructor.bio|truncatewords:25 }}</p>
+                                                {% if instructor.bio|wordcount > 25 %}
+                                                    <button class="btn btn-sm btn-outline-secondary" 
+                                                            type="button" 
+                                                            data-bs-toggle="modal" 
+                                                            data-bs-target="#bioModal{{ instructor.id }}">
+                                                        <i class="bi bi-eye"></i> Read Full Bio
+                                                    </button>
+                                                {% endif %}
+                                            {% else %}
+                                                <em class="text-muted">No biography provided</em>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ instructor.created_at|date:"M d, Y" }}</span>
+                                        <br><small class="text-muted">{{ instructor.created_at|timesince }} ago</small>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group" role="group">
+                                            <!-- Approve Button -->
+                                            <form method="post" 
+                                                  action="{% url 'verify_instructor' instructor.id %}" 
+                                                  style="display: inline;"
+                                                  class="approve-form"
+                                                  data-instructor-name="{{ instructor.get_full_name|default:instructor.username }}">
+                                                {% csrf_token %}
+                                                <button type="submit" 
+                                                        class="btn btn-sm btn-success" 
+                                                        title="Approve Instructor">
+                                                    <i class="bi bi-check-circle"></i> Approve
+                                                </button>
+                                            </form>
+                                            
+                                            <!-- Reject Button -->
+                                            <button type="button" 
+                                                    class="btn btn-sm btn-outline-danger" 
+                                                    title="Reject with Feedback"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#rejectModal{{ instructor.id }}">
+                                                <i class="bi bi-x-circle"></i> Reject
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bio Modals -->
+        {% for instructor in pending_instructors %}
+            {% if instructor.bio and instructor.bio|wordcount > 25 %}
+                <div class="modal fade" id="bioModal{{ instructor.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">
+                                    <i class="bi bi-file-text"></i> Full Biography - {{ instructor.get_full_name|default:instructor.username }}
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="d-flex align-items-center mb-3">
+                                    {% if instructor.profile_picture %}
+                                        <img src="{{ instructor.profile_picture.url }}" 
+                                             alt="Profile" 
+                                             class="rounded-circle me-3" 
+                                             style="width: 60px; height: 60px; object-fit: cover;">
+                                    {% else %}
+                                        <div class="bg-secondary rounded-circle me-3 d-flex align-items-center justify-content-center" 
+                                             style="width: 60px; height: 60px;">
+                                            <i class="bi bi-person text-white" style="font-size: 1.5rem;"></i>
+                                        </div>
+                                    {% endif %}
+                                    <div>
+                                        <h6 class="mb-1">{{ instructor.get_full_name|default:instructor.username }}</h6>
+                                        <small class="text-muted">{{ instructor.email }}</small>
+                                    </div>
+                                </div>
+                                <div class="bg-light p-3 rounded">
+                                    {{ instructor.bio|linebreaks }}
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        <!-- Reject Modals -->
+        {% for instructor in pending_instructors %}
+            <div class="modal fade" id="rejectModal{{ instructor.id }}" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">
+                                <i class="bi bi-x-circle text-danger"></i> Reject Instructor Application
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <form method="post" action="{% url 'reject_instructor' instructor.id %}">
+                            {% csrf_token %}
+                            <div class="modal-body">
+                                <div class="alert alert-warning">
+                                    <i class="bi bi-exclamation-triangle"></i>
+                                    <strong>Rejecting:</strong> {{ instructor.get_full_name|default:instructor.username }} ({{ instructor.email }})
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="admin_notes{{ instructor.id }}" class="form-label">
+                                        <strong>Reason for Rejection</strong> <span class="text-danger">*</span>
+                                    </label>
+                                    <textarea class="form-control" 
+                                              id="admin_notes{{ instructor.id }}" 
+                                              name="admin_notes" 
+                                              rows="4" 
+                                              placeholder="Please provide specific feedback for the instructor to improve their application..."
+                                              required></textarea>
+                                    <small class="text-muted">
+                                        This message will be shown to the instructor. Be specific and constructive.
+                                    </small>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <strong>Common rejection reasons:</strong>
+                                    <div class="mt-2">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-2 mb-2 reason-btn" 
+                                                data-target="admin_notes{{ instructor.id }}" 
+                                                data-reason="Please upload a clearer profile picture that shows your face clearly.">
+                                            Profile Picture
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-2 mb-2 reason-btn" 
+                                                data-target="admin_notes{{ instructor.id }}" 
+                                                data-reason="Please provide more details about your educational background and teaching experience.">
+                                            Biography Details
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-2 mb-2 reason-btn" 
+                                                data-target="admin_notes{{ instructor.id }}" 
+                                                data-reason="Please provide valid contact information including phone number.">
+                                            Contact Info
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-2 mb-2 reason-btn" 
+                                                data-target="admin_notes{{ instructor.id }}" 
+                                                data-reason="Please provide proof of your qualifications or certifications in your field.">
+                                            Qualifications
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="bi bi-x-circle"></i> Reject Application
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+
+    {% else %}
+        <!-- Empty State -->
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="text-center py-5">
+                    <div class="mb-4">
+                        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
+                    </div>
+                    <h3 class="text-muted mb-3">All Caught Up!</h3>
+                    <p class="text-muted mb-4">
+                        There are no pending instructor verification requests at the moment.
+                        <br>New applications will appear here for your review.
+                    </p>
+                    <div class="row text-center">
+                        <div class="col-4">
+                            <div class="card border-0 bg-light">
+                                <div class="card-body py-3">
+                                    <h5 class="text-success mb-1">{{ total_verified }}</h5>
+                                    <small class="text-muted">Verified</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="card border-0 bg-light">
+                                <div class="card-body py-3">
+                                    <h5 class="text-warning mb-1">{{ total_pending }}</h5>
+                                    <small class="text-muted">Pending</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="card border-0 bg-light">
+                                <div class="card-body py-3">
+                                    <h5 class="text-info mb-1">{{ total_action_required }}</h5>
+                                    <small class="text-muted">Action Required</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- JavaScript for Enhanced UX -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Handle approve forms with success feedback
+    const approveForms = document.querySelectorAll('.approve-form');
+    approveForms.forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            const instructorName = form.dataset.instructorName;
+            const confirmed = confirm(`Are you sure you want to approve ${instructorName} as a verified instructor?`);
+            
+            if (!confirmed) {
+                e.preventDefault();
+            }
+        });
+    });
+    
+    // Handle reason buttons in reject modals
+    const reasonButtons = document.querySelectorAll('.reason-btn');
+    reasonButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const targetId = btn.dataset.target;
+            const reason = btn.dataset.reason;
+            const textarea = document.getElementById(targetId);
+            
+            if (textarea.value.trim()) {
+                textarea.value += '\n\n' + reason;
+            } else {
+                textarea.value = reason;
+            }
+            
+            // Focus on textarea
+            textarea.focus();
+        });
+    });
+    
+    // Auto-resize textareas
+    const textareas = document.querySelectorAll('textarea[name="admin_notes"]');
+    textareas.forEach(function(textarea) {
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+    });
+});
+</script>
+
+<style>
+/* Enhanced styling for verification page */
+.table-hover tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+}
+
+.badge {
+    font-size: 0.75rem;
+}
+
+.btn-group .btn {
+    transition: all 0.2s ease;
+}
+
+.btn-group .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.reason-btn {
+    transition: all 0.2s ease;
+}
+
+.reason-btn:hover {
+    background-color: #007bff;
+    color: white;
+    border-color: #007bff;
+}
+
+.modal-header {
+    border-bottom: 2px solid #e9ecef;
+}
+
+.modal-footer {
+    border-top: 2px solid #e9ecef;
+}
+
+/* Profile picture styling */
+.rounded-circle {
+    border: 3px solid #e9ecef;
+}
+
+/* Empty state styling */
+.text-center .card {
+    transition: all 0.2s ease;
+}
+
+.text-center .card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+</style>
+{% endblock %}

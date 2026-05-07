@@ -1,0 +1,631 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} - EduFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .results-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .results-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    .score-badge {
+        font-size: 1rem;
+        padding: 0.5rem 0.75rem;
+        border-radius: 20px;
+        font-weight: bold;
+        min-width: 60px;
+        text-align: center;
+    }
+    
+    .score-excellent {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+    }
+    
+    .score-good {
+        background: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+    }
+    
+    .score-fair {
+        background: #fff3cd;
+        color: #856404;
+        border: 1px solid #ffeaa7;
+    }
+    
+    .score-poor {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+    }
+    
+    .stats-chart {
+        height: 200px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 2.5rem;
+        font-weight: bold;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .performance-bar {
+        height: 20px;
+        background: #e9ecef;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+    }
+    
+    .performance-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #28a745 0%, #20c997 50%, #17a2b8 100%);
+        border-radius: 10px;
+        transition: width 1s ease-in-out;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 0.8rem;
+    }
+    
+    .student-avatar {
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+    }
+    
+    .filter-card {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef;
+        border-radius: 10px;
+        padding: 1.5rem;
+    }
+    
+    .results-table {
+        background: white;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .results-table .table th {
+        background: #667eea;
+        color: white;
+        border: none;
+        font-weight: 600;
+        padding: 1rem 0.75rem;
+    }
+    
+    .results-table .table td {
+        padding: 0.75rem;
+        vertical-align: middle;
+        border-color: #f1f3f4;
+    }
+    
+    .results-table .table tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        color: #6c757d;
+    }
+    
+    .empty-state i {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+    }
+    
+    @media (max-width: 768px) {
+        .stats-chart {
+            font-size: 2rem;
+            height: 150px;
+        }
+        
+        .filter-card {
+            padding: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-clipboard-data"></i> Quiz Results & Analytics
+            </h1>
+            <p class="text-muted">Track student quiz performance and identify learning patterns</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'instructor_dashboard' %}" class="btn btn-outline-primary me-2">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+            <a href="{% url 'instructor_analytics' %}" class="btn btn-info">
+                <i class="bi bi-graph-up"></i> Student Analytics
+            </a>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card results-card h-100">
+                <div class="card-body text-center">
+                    <div class="stats-chart mb-2">
+                        {{ average_score }}%
+                    </div>
+                    <h6 class="text-muted mb-0">Average Class Score</h6>
+                    <small class="text-info">
+                        <i class="bi bi-graph-up"></i> Overall Performance
+                    </small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card results-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="bi bi-clipboard-check text-success" style="font-size: 3rem;"></i>
+                    </div>
+                    <h3 class="mb-1 text-success">{{ pass_rate }}%</h3>
+                    <h6 class="text-muted mb-0">Pass Rate</h6>
+                    <small class="text-success">
+                        <i class="bi bi-check-circle"></i> 70% or higher
+                    </small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card results-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="bi bi-people text-primary" style="font-size: 3rem;"></i>
+                    </div>
+                    <h3 class="mb-1 text-primary">{{ total_students }}</h3>
+                    <h6 class="text-muted mb-0">Total Students</h6>
+                    <small class="text-primary">
+                        <i class="bi bi-person-check"></i> Unique learners
+                    </small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card results-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="bi bi-book text-warning" style="font-size: 3rem;"></i>
+                    </div>
+                    <h3 class="mb-1 text-warning">{{ instructor_courses.count }}</h3>
+                    <h6 class="text-muted mb-0">Active Courses</h6>
+                    <small class="text-warning">
+                        <i class="bi bi-collection"></i> With quizzes
+                    </small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filter Controls -->
+    <div class="card filter-card mb-4">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label for="search" class="form-label">Search Students</label>
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           placeholder="Student name or email..." 
+                           value="{{ search_query }}">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="course" class="form-label">Filter by Course</label>
+                <select class="form-select" id="course" name="course">
+                    <option value="">All Courses</option>
+                    {% for course in instructor_courses %}
+                        <option value="{{ course.id }}" {% if course_filter == course.id|stringformat:"s" %}selected{% endif %}>
+                            {{ course.title }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="date_range" class="form-label">Date Range</label>
+                <select class="form-select" id="date_range" name="date_range">
+                    <option value="">All Time</option>
+                    <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                    <option value="week" {% if date_filter == 'week' %}selected{% endif %}>Last 7 Days</option>
+                    <option value="month" {% if date_filter == 'month' %}selected{% endif %}>Last 30 Days</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+                <div class="d-flex gap-2 w-100">
+                    <button type="submit" class="btn btn-primary flex-fill">
+                        <i class="bi bi-funnel"></i> Filter
+                    </button>
+                    <a href="{% url 'instructor_quiz_results' %}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Quiz Results Table -->
+    <div class="card results-card">
+        <div class="card-header bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-table"></i> Student Quiz Performance
+                    {% if search_query or course_filter or date_filter %}
+                        <span class="badge bg-info ms-2">Filtered</span>
+                    {% endif %}
+                </h5>
+                <div class="d-flex gap-2">
+                    <span class="badge bg-primary">{{ total_students }} Student{{ total_students|pluralize }}</span>
+                    <span class="badge bg-secondary">{{ total_attempts }} Total Attempt{{ total_attempts|pluralize }}</span>
+                    {% if grouped_students.has_other_pages %}
+                        <span class="badge bg-secondary">Page {{ grouped_students.number }} of {{ grouped_students.paginator.num_pages }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            {% if grouped_students %}
+                <div class="results-table">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Courses</th>
+                                    <th>Best Score</th>
+                                    <th>Total Attempts</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for group in grouped_students %}
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <div class="student-avatar me-2">
+                                                    {{ group.student.first_name|first|default:group.student.username|first }}
+                                                </div>
+                                                <div>
+                                                    <strong>{{ group.student.get_full_name|default:group.student.username }}</strong>
+                                                    <br>
+                                                    <small class="text-muted">{{ group.student.email }}</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div>
+                                                {% for course in group.courses_list|slice:":2" %}
+                                                    <span class="badge bg-light text-dark border mb-1">{{ course }}</span>
+                                                {% endfor %}
+                                                {% if group.courses_list|length > 2 %}
+                                                    <span class="badge bg-secondary">+{{ group.courses_list|length|add:"-2" }} more</span>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="score-badge 
+                                                {% if group.best_score >= 90 %}score-excellent
+                                                {% elif group.best_score >= 75 %}score-good
+                                                {% elif group.best_score >= 60 %}score-fair
+                                                {% else %}score-poor{% endif %}">
+                                                {{ group.best_score|floatformat:0 }}%
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <div>
+                                                <strong>{{ group.total_attempts }}</strong>
+                                                <br>
+                                                <small class="text-success">{{ group.passed_count }} passed</small>
+                                                <small class="text-danger">{{ group.failed_count }} failed</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if group.best_score >= 70 %}
+                                                <span class="badge bg-success">
+                                                    <i class="bi bi-check-circle"></i> Passed
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-danger">
+                                                    <i class="bi bi-x-circle"></i> Failed
+                                                </span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm" role="group">
+                                                <button type="button" 
+                                                        class="btn btn-outline-primary" 
+                                                        data-bs-toggle="collapse" 
+                                                        data-bs-target="#history-{{ group.student.id }}" 
+                                                        aria-expanded="false">
+                                                    <i class="bi bi-clock-history"></i> History ({{ group.total_attempts }})
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <!-- History Dropdown Row -->
+                                    <tr class="collapse" id="history-{{ group.student.id }}">
+                                        <td colspan="6" class="bg-light">
+                                            <div class="p-3">
+                                                <h6 class="mb-3">
+                                                    <i class="bi bi-clock-history"></i> Attempt History for {{ group.student.get_full_name|default:group.student.username }}
+                                                </h6>
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered mb-0">
+                                                        <thead class="table-secondary">
+                                                            <tr>
+                                                                <th>Date & Time</th>
+                                                                <th>Course</th>
+                                                                <th>Lesson</th>
+                                                                <th>Quiz</th>
+                                                                <th>Score</th>
+                                                                <th>Status</th>
+                                                                <th>Actions</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for attempt in group.attempts %}
+                                                                <tr>
+                                                                    <td>
+                                                                        <strong>{{ attempt.attempted_at|date:"M d, Y" }}</strong>
+                                                                        <br>
+                                                                        <small class="text-muted">{{ attempt.attempted_at|time:"H:i" }}</small>
+                                                                    </td>
+                                                                    <td>{{ attempt.quiz.lesson.course.title }}</td>
+                                                                    <td>{{ attempt.quiz.lesson.title }}</td>
+                                                                    <td>{{ attempt.quiz.title }}</td>
+                                                                    <td>
+                                                                        <span class="badge 
+                                                                            {% if attempt.score >= 90 %}bg-success
+                                                                            {% elif attempt.score >= 75 %}bg-info
+                                                                            {% elif attempt.score >= 60 %}bg-warning
+                                                                            {% else %}bg-danger{% endif %}">
+                                                                            {{ attempt.score }}%
+                                                                        </span>
+                                                                    </td>
+                                                                    <td>
+                                                                        {% if attempt.is_passed %}
+                                                                            <span class="badge bg-success">
+                                                                                <i class="bi bi-check-circle"></i> Passed
+                                                                            </span>
+                                                                        {% else %}
+                                                                            <span class="badge bg-danger">
+                                                                                <i class="bi bi-x-circle"></i> Failed
+                                                                            </span>
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td>
+                                                                        <a href="{% url 'quiz_drilldown' attempt.student.id attempt.quiz.lesson.course.id %}" 
+                                                                           class="btn btn-sm btn-outline-info"
+                                                                           title="View detailed question-by-question analysis">
+                                                                            <i class="bi bi-eye"></i> View Questions
+                                                                        </a>
+                                                                    </td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Pagination -->
+                {% if grouped_students.has_other_pages %}
+                    <div class="card-footer bg-light">
+                        <nav aria-label="Quiz results pagination">
+                            <ul class="pagination justify-content-center mb-0">
+                                {% if grouped_students.has_previous %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}{% if date_filter %}&date_range={{ date_filter }}{% endif %}">
+                                            <i class="bi bi-chevron-double-left"></i> First
+                                        </a>
+                                    </li>
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ grouped_students.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}{% if date_filter %}&date_range={{ date_filter }}{% endif %}">
+                                            <i class="bi bi-chevron-left"></i> Previous
+                                        </a>
+                                    </li>
+                                {% endif %}
+                                
+                                {% for num in grouped_students.paginator.page_range %}
+                                    {% if grouped_students.number == num %}
+                                        <li class="page-item active">
+                                            <span class="page-link">{{ num }}</span>
+                                        </li>
+                                    {% elif num > grouped_students.number|add:'-3' and num < grouped_students.number|add:'3' %}
+                                        <li class="page-item">
+                                            <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}{% if date_filter %}&date_range={{ date_filter }}{% endif %}">{{ num }}</a>
+                                        </li>
+                                    {% endif %}
+                                {% endfor %}
+                                
+                                {% if grouped_students.has_next %}
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ grouped_students.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}{% if date_filter %}&date_range={{ date_filter }}{% endif %}">
+                                            Next <i class="bi bi-chevron-right"></i>
+                                        </a>
+                                    </li>
+                                    <li class="page-item">
+                                        <a class="page-link" href="?page={{ grouped_students.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}{% if date_filter %}&date_range={{ date_filter }}{% endif %}">
+                                            Last <i class="bi bi-chevron-double-right"></i>
+                                        </a>
+                                    </li>
+                                {% endif %}
+                            </ul>
+                        </nav>
+                    </div>
+                {% endif %}
+                
+            {% else %}
+                <div class="empty-state">
+                    <i class="bi bi-clipboard-x"></i>
+                    <h4>No Quiz Results Found</h4>
+                    {% if search_query or course_filter or date_filter %}
+                        <p>No quiz attempts match your current filters.</p>
+                        <a href="{% url 'instructor_quiz_results' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-arrow-clockwise"></i> Clear Filters
+                        </a>
+                    {% else %}
+                        <p>Students haven't taken any quizzes yet. Quiz results will appear here once students start taking quizzes in your courses.</p>
+                        <a href="{% url 'instructor_dashboard' %}" class="btn btn-primary">
+                            <i class="bi bi-arrow-left"></i> Back to Dashboard
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Performance Analytics -->
+    {% if course_performance %}
+        <div class="row mt-4">
+            <div class="col-lg-6 mb-3">
+                <div class="card results-card">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0">
+                            <i class="bi bi-bar-chart"></i> Course Performance
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        {% for course in course_performance %}
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong>{{ course.quiz__lesson__course__title }}</strong>
+                                    <span class="badge bg-primary">{{ course.avg_score|floatformat:1 }}%</span>
+                                </div>
+                                <div class="performance-bar">
+                                    <div class="performance-fill" style="width: {{ course.avg_score }}%">
+                                        {% if course.avg_score > 20 %}{{ course.avg_score|floatformat:0 }}%{% endif %}
+                                    </div>
+                                </div>
+                                <small class="text-muted">{{ course.attempt_count }} attempt{{ course.attempt_count|pluralize }}</small>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            {% if top_students %}
+                <div class="col-lg-6 mb-3">
+                    <div class="card results-card">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0">
+                                <i class="bi bi-trophy"></i> Top Performing Students
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            {% for student_data in top_students %}
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <div class="d-flex align-items-center">
+                                        <div class="student-avatar me-2">
+                                            {{ student_data.student.first_name|first|default:student_data.student.username|first }}
+                                        </div>
+                                        <div>
+                                            <strong>{{ student_data.student.get_full_name|default:student_data.student.username }}</strong>
+                                            <br>
+                                            <small class="text-muted">{{ student_data.student.email }}</small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="score-badge 
+                                            {% if student_data.best_score >= 90 %}score-excellent
+                                            {% elif student_data.best_score >= 75 %}score-good
+                                            {% elif student_data.best_score >= 60 %}score-fair
+                                            {% else %}score-poor{% endif %}">
+                                            {{ student_data.best_score|floatformat:1 }}%
+                                        </span>
+                                        <br>
+                                        <small class="text-muted">{{ student_data.total_attempts }} quiz{{ student_data.total_attempts|pluralize }}</small>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-submit form when filters change
+    const courseSelect = document.getElementById('course');
+    const dateSelect = document.getElementById('date_range');
+    
+    if (courseSelect) {
+        courseSelect.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    }
+    
+    if (dateSelect) {
+        dateSelect.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    }
+    
+    // Search on Enter key
+    const searchInput = document.getElementById('search');
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                this.closest('form').submit();
+            }
+        });
+    }
+    
+    // Animate performance bars
+    const performanceFills = document.querySelectorAll('.performance-fill');
+    performanceFills.forEach(fill => {
+        const width = fill.style.width;
+        fill.style.width = '0%';
+        
+        setTimeout(() => {
+            fill.style.width = width;
+        }, 500);
+    });
+});
+</script>
+{% endblock %}

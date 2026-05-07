@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}Debug: Available Courses - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">
+                        <i class="bi bi-bug"></i> Debug: Available Courses
+                    </h4>
+                </div>
+                <div class="card-body">
+                    {% if courses %}
+                        <p class="text-muted mb-4">Total courses found: <strong>{{ total_courses }}</strong></p>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Slug</th>
+                                        <th>Status</th>
+                                        <th>Instructor</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in courses %}
+                                    <tr>
+                                        <td>{{ course.id }}</td>
+                                        <td>{{ course.title }}</td>
+                                        <td>
+                                            <code>{{ course.slug }}</code>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-{% if course.status == 'published' %}success{% elif course.status == 'draft' %}warning{% else %}secondary{% endif %}">
+                                                {{ course.status|title }}
+                                            </span>
+                                        </td>
+                                        <td>{{ course.instructor.get_full_name|default:course.instructor.username }}</td>
+                                        <td>
+                                            {% if course.status == 'published' %}
+                                                <a href="{% url 'course_detail' course.slug %}" class="btn btn-sm btn-primary">
+                                                    <i class="bi bi-eye"></i> View
+                                                </a>
+                                            {% else %}
+                                                <span class="text-muted">Not published</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="alert alert-info mt-4">
+                            <h6><i class="bi bi-info-circle"></i> How to access courses:</h6>
+                            <ul class="mb-0">
+                                <li>Use the <strong>slug</strong> in URLs: <code>/courses/course/&lt;slug&gt;/</code></li>
+                                <li>Or use the <strong>ID</strong>: <code>/courses/course/&lt;id&gt;/</code></li>
+                                <li>Only <strong>published</strong> courses are accessible to students</li>
+                            </ul>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-warning">
+                            <h5><i class="bi bi-exclamation-triangle"></i> No Courses Found</h5>
+                            <p class="mb-3">There are no courses in the database yet.</p>
+                            
+                            {% if user.is_instructor %}
+                                <a href="{% url 'create_course' %}" class="btn btn-primary">
+                                    <i class="bi bi-plus-circle"></i> Create Your First Course
+                                </a>
+                            {% else %}
+                                <p class="mb-0">Contact an instructor to create courses, or switch to an instructor account.</p>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Back Navigation -->
+            <div class="mt-4">
+                <a href="{% url 'student_dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+
+{% block title %}Course Catalog - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-search"></i> Course Catalog
+            </h1>
+            <p class="text-muted">Discover and enroll in new courses</p>
+        </div>
+    </div>
+
+    <!-- Search and Filter -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <form method="get" class="d-flex gap-2">
+                <input type="text" name="search" class="form-control" placeholder="Search courses..." value="{{ search_query }}">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search"></i> Search
+                </button>
+            </form>
+        </div>
+        <div class="col-md-6">
+            <select name="category" class="form-select" onchange="this.form.submit()">
+                <option value="">All Categories</option>
+                {% for category in categories %}
+                    <option value="{{ category.id }}" {% if category.id|stringformat:"s" == category_filter %}selected{% endif %}>
+                        {{ category.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <!-- Courses Grid -->
+    {% if available_courses %}
+        <div class="row">
+            {% for course in available_courses %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <!-- Course Thumbnail -->
+                        <div class="position-relative" style="height: 180px; overflow: hidden;">
+                            {% if course.thumbnail %}
+                                <img src="{{ course.thumbnail.url }}" 
+                                     alt="{{ course.title }}" 
+                                     style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <div class="d-flex align-items-center justify-content-center h-100" 
+                                     style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                                    <i class="bi bi-book-half" style="font-size: 3rem; color: rgba(255,255,255,0.3);"></i>
+                                </div>
+                            {% endif %}
+                            
+                            <!-- Wishlist Heart Icon -->
+                            <button class="btn btn-sm btn-light position-absolute top-2 end-2 wishlist-btn" 
+                                    data-course-id="{{ course.id }}"
+                                    data-course-title="{{ course.title }}"
+                                    title="Add to wishlist"
+                                    style="border-radius: 50%; width: 40px; height: 40px; padding: 0;">
+                                <i class="bi bi-heart wishlist-icon" style="font-size: 1.2rem;"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="card-body">
+                            <h5 class="card-title">{{ course.title }}</h5>
+                            <p class="card-text text-muted small">{{ course.description|truncatewords:20 }}</p>
+                            <div class="mb-2">
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-person"></i> {{ course.instructor.get_full_name }}
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-collection"></i> {{ course.lessons.count }} lessons
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-grid-3x3-gap"></i> {{ course.content_breakdown_display }}
+                                </small>
+                            </div>
+                            <p class="mb-3">
+                                <small class="badge bg-info">{{ course.category.name }}</small>
+                            </p>
+                            <a href="{% url 'course_detail' course.slug %}" class="btn btn-sm btn-primary w-100">
+                                <i class="bi bi-eye"></i> View Course
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> No courses found. Try adjusting your search or filters.
+        </div>
+    {% endif %}
+</div>
+
+<!-- Toast Notification -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="wishlistToast" class="toast align-items-center text-white border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="wishlistToastMessage">
+                <!-- Message will be inserted here -->
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .wishlist-btn {
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .wishlist-btn:hover {
+        transform: scale(1.1);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .wishlist-btn.in-wishlist {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+    }
+    
+    .wishlist-btn.in-wishlist .wishlist-icon {
+        color: white !important;
+    }
+    
+    .wishlist-icon {
+        transition: all 0.3s ease;
+        color: #dc3545;
+    }
+    
+    .wishlist-btn.in-wishlist .wishlist-icon::before {
+        content: "\f415"; /* bi-heart-fill */
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Get CSRF token
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                      document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+    
+    // Check wishlist status for all courses
+    document.querySelectorAll('.wishlist-btn').forEach(button => {
+        const courseId = button.dataset.courseId;
+        
+        // Check if course is in wishlist
+        fetch(`/wishlist/check/${courseId}/`, {
+            credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.in_wishlist) {
+                button.classList.add('in-wishlist');
+                button.classList.remove('btn-light');
+                button.classList.add('btn-danger');
+                button.title = 'Remove from wishlist';
+            }
+        })
+        .catch(error => console.error('Error checking wishlist:', error));
+    });
+    
+    // Handle wishlist button clicks (using toggle endpoint)
+    document.querySelectorAll('.wishlist-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const courseId = this.dataset.courseId;
+            const courseTitle = this.dataset.courseTitle;
+            const isInWishlist = this.classList.contains('in-wishlist');
+            
+            // Disable button during request
+            this.disabled = true;
+            
+            // Use toggle endpoint
+            const url = `/wishlist/toggle/${courseId}/`;
+            
+            // Send AJAX request
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken,
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'same-origin'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Toggle wishlist state based on response
+                    if (data.in_wishlist) {
+                        this.classList.add('in-wishlist');
+                        this.classList.remove('btn-light');
+                        this.classList.add('btn-danger');
+                        this.title = 'Remove from wishlist';
+                    } else {
+                        this.classList.remove('in-wishlist');
+                        this.classList.remove('btn-danger');
+                        this.classList.add('btn-light');
+                        this.title = 'Add to wishlist';
+                    }
+                    
+                    // Show success toast
+                    showToast(data.message, 'success');
+                } else {
+                    // Show error toast
+                    showToast(data.message || 'An error occurred', 'danger');
+                }
+                
+                // Re-enable button
+                this.disabled = false;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('An error occurred. Please try again.', 'danger');
+                this.disabled = false;
+            });
+        });
+    });
+    
+    // Show toast notification
+    function showToast(message, type = 'success') {
+        const toast = document.getElementById('wishlistToast');
+        const toastMessage = document.getElementById('wishlistToastMessage');
+        
+        // Set message
+        toastMessage.textContent = message;
+        
+        // Set color based on type
+        toast.className = 'toast align-items-center text-white border-0';
+        if (type === 'success') {
+            toast.classList.add('bg-success');
+        } else if (type === 'danger') {
+            toast.classList.add('bg-danger');
+        } else {
+            toast.classList.add('bg-info');
+        }
+        
+        // Show toast
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+    }
+});
+</script>
+{% endblock %}

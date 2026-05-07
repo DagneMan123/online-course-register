@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block title %}My Courses - EduFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .delete-btn-disabled {
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+    
+    .delete-btn-disabled:hover {
+        background-color: #dc3545 !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-collection"></i> My Courses
+            </h1>
+            <p class="text-muted">Manage your courses</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'create_course' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Create New Course
+            </a>
+        </div>
+    </div>
+
+    {% if courses %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead class="table-light">
+                    <tr>
+                        <th>Course Title</th>
+                        <th>Students</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for course in courses %}
+                        <tr>
+                            <td>
+                                <strong>{{ course.title }}</strong>
+                            </td>
+                            <td>
+                                <span class="badge bg-info">{{ course.students.count }}</span>
+                            </td>
+                            <td>
+                                {% if course.status == 'published' %}
+                                    <span class="badge bg-success">Published</span>
+                                {% elif course.status == 'draft' %}
+                                    <span class="badge bg-secondary">Draft</span>
+                                {% elif course.status == 'pending_review' %}
+                                    <span class="badge bg-warning">Pending Review</span>
+                                {% elif course.status == 'flagged' %}
+                                    <span class="badge bg-danger">Flagged</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ course.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ course.created_at|date:"M d, Y" }}</td>
+                            <td>
+                                <a href="{% url 'edit_course' course.id %}" class="btn btn-sm btn-warning" title="Edit Course">
+                                    <i class="bi bi-pencil"></i> Edit
+                                </a>
+                                <a href="{% url 'course_detail_by_id' course.id %}" class="btn btn-sm btn-info" title="View Course">
+                                    <i class="bi bi-eye"></i> View
+                                </a>
+                                
+                                {% if course.students.count == 0 %}
+                                    <!-- Delete button enabled (no students enrolled) -->
+                                    <button type="button" 
+                                            class="btn btn-sm btn-danger" 
+                                            onclick="confirmDelete('{{ course.id }}', '{{ course.title|escapejs }}')"
+                                            title="Delete Course">
+                                        <i class="bi bi-trash"></i> Delete
+                                    </button>
+                                {% else %}
+                                    <!-- Delete button disabled (students enrolled) -->
+                                    <button type="button" 
+                                            class="btn btn-sm btn-danger delete-btn-disabled" 
+                                            onclick="showCannotDeleteMessage('{{ course.title|escapejs }}', {{ course.students.count }})"
+                                            title="Cannot delete - {{ course.students.count }} student{{ course.students.count|pluralize }} enrolled">
+                                        <i class="bi bi-trash"></i> Delete
+                                    </button>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> You haven't created any courses yet.
+            <a href="{% url 'create_course' %}" class="alert-link">Create your first course</a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteConfirmModalLabel">
+                    <i class="bi bi-exclamation-triangle"></i> Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Are you sure you want to permanently delete this course?</p>
+                <div class="alert alert-warning">
+                    <strong>Course:</strong> <span id="courseToDelete"></span>
+                </div>
+                <p class="text-danger mb-0">
+                    <i class="bi bi-exclamation-circle"></i> 
+                    <strong>Warning:</strong> This action cannot be undone. All lessons, quizzes, and related content will be permanently removed.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+                <form id="deleteForm" method="POST" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash"></i> Yes, Delete Permanently
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cannot Delete Modal -->
+<div class="modal fade" id="cannotDeleteModal" tabindex="-1" aria-labelledby="cannotDeleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title" id="cannotDeleteModalLabel">
+                    <i class="bi bi-exclamation-triangle"></i> Cannot Delete Course
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">You cannot delete "<strong id="cannotDeleteCourseName"></strong>" because it has <strong id="studentCount"></strong> enrolled student<span id="studentPlural">s</span>.</p>
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 
+                    <strong>Alternative:</strong> Please unpublish or hide the course instead to stop new enrollments while preserving existing student data.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
+                    <i class="bi bi-check-circle"></i> Understood
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function confirmDelete(courseId, courseTitle) {
+        // Set course title in modal
+        document.getElementById('courseToDelete').textContent = courseTitle;
+        
+        // Set form action URL
+        const deleteForm = document.getElementById('deleteForm');
+        deleteForm.action = `/courses/${courseId}/delete/`;
+        
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
+        modal.show();
+    }
+    
+    function showCannotDeleteMessage(courseTitle, studentCount) {
+        // Set course name and student count
+        document.getElementById('cannotDeleteCourseName').textContent = courseTitle;
+        document.getElementById('studentCount').textContent = studentCount;
+        
+        // Handle plural
+        if (studentCount === 1) {
+            document.getElementById('studentPlural').textContent = '';
+        } else {
+            document.getElementById('studentPlural').textContent = 's';
+        }
+        
+        // Show modal
+        const modal = new bootstrap.Modal(document.getElementById('cannotDeleteModal'));
+        modal.show();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block title %}Take Quiz - {{ lesson.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5 mb-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <!-- Quiz Header -->
+            <div class="card border-0 shadow-sm mb-4 overflow-hidden">
+                <div class="card-body p-4 border-start border-4 border-primary">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h3 class="fw-bold mb-1 text-dark">{{ lesson.title }}</h3>
+                            <p class="text-muted mb-0 small uppercase tracking-wider">{{ course.title }}</p>
+                            {% if not is_practice_mode and current_attempts > 0 %}
+                                <small class="text-warning">
+                                    <i class="bi bi-info-circle"></i>
+                                    Attempt {{ current_attempts|add:1 }} of {{ quiz.max_attempts }}
+                                </small>
+                            {% elif is_practice_mode %}
+                                <small class="text-success">
+                                    <i class="bi bi-check-circle"></i>
+                                    Practice Mode - Already Passed
+                                </small>
+                            {% endif %}
+                        </div>
+                        <div class="text-end">
+                            <div class="h4 mb-0 fw-bold text-primary">{{ questions.count }}</div>
+                            <div class="small text-muted">Questions</div>
+                            <div class="d-flex gap-1 mt-1">
+                                <span class="badge bg-soft-success text-success">Pass: {{ quiz.passing_score }}%</span>
+                                {% if quiz.max_attempts %}
+                                    <span class="badge bg-soft-info text-info">{{ quiz.max_attempts }} attempt{{ quiz.max_attempts|pluralize }}</span>
+                                {% else %}
+                                    <span class="badge bg-soft-info text-info">3 attempts</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Tracker -->
+            <div class="mb-4 bg-white p-3 rounded shadow-sm">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-bold">QUIZ PROGRESS</span>
+                    <span class="text-primary small fw-bold"><span id="answeredCount">0</span>/{{ questions.count }} answered</span>
+                </div>
+                <div class="progress" style="height: 10px; border-radius: 10px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated shadow-none" id="progressBar" role="progressbar" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Quiz Form -->
+            <form method="post" id="quizForm">
+                {% csrf_token %}
+
+                {% for question in questions %}
+                    <div class="card border-0 shadow-sm mb-4 question-card">
+                        <div class="card-body p-4">
+                            <!-- Question Text -->
+                            <div class="mb-4">
+                                <h5 class="lh-base fw-semibold">
+                                    <span class="text-primary me-2">{{ forloop.counter }}.</span>
+                                    {{ question.text }}
+                                </h5>
+                            </div>
+
+                            <!-- Options List -->
+                            <div class="options-container">
+                                {% for option in question.options.all %}
+                                    <div class="form-check custom-radio-btn mb-3">
+                                        <input class="form-check-input question-input" type="radio" 
+                                               name="question_{{ question.id }}" 
+                                               value="{{ option.id }}" 
+                                               id="option_{{ option.id }}"
+                                               required>
+                                        <label class="form-check-label w-100 ps-2" for="option_{{ option.id }}">
+                                            {{ option.text }}
+                                        </label>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+
+                <!-- Action Button -->
+                <div class="d-grid gap-2 mt-5 mb-5">
+                    <button type="submit" class="btn btn-primary btn-lg shadow-sm py-3 fw-bold" id="submitBtn">
+                        Submit My Answers <i class="bi bi-arrow-right-short ms-2"></i>
+                    </button>
+                </div>
+            </form>
+
+            <!-- Important Note -->
+            <div class="alert bg-light border-0 shadow-sm p-4">
+                <div class="d-flex">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-info-circle-fill text-primary fs-4"></i>
+                    </div>
+                    <div class="ms-3">
+                        <h6 class="fw-bold text-dark mb-1">Before you submit</h6>
+                        <p class="text-muted small mb-0">Ensure you have answered all questions. You need a minimum score of 70% to complete this lesson and qualify for your certificate.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* Professional Styling */
+    .bg-soft-success { background-color: #d1e7dd; }
+    
+    .question-card {
+        border-radius: 12px;
+        transition: all 0.3s ease;
+    }
+
+    .custom-radio-btn {
+        padding: 14px 15px 14px 45px;
+        border: 1px solid #f0f2f5;
+        border-radius: 10px;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+
+    .custom-radio-btn:hover {
+        background-color: #f8faff;
+        border-color: #667eea;
+    }
+
+    .form-check-input:checked + .form-check-label {
+        font-weight: 600;
+        color: #667eea;
+    }
+
+    .progress-bar {
+        background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        border-radius: 12px;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px rgba(118, 75, 162, 0.2) !important;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const questionInputs = document.querySelectorAll('.question-input');
+    const progressBar = document.getElementById('progressBar');
+    const answeredCountDisplay = document.getElementById('answeredCount');
+    
+    // Fix for the ID underlining error: wrap the count in quotes and parse it
+    const totalQuestionsCount = parseInt("{{ questions.count|default:0 }}");
+
+    function updateProgress() {
+        // Collect all checked question names to count unique answers
+        const checkedNames = new Set();
+        document.querySelectorAll('.question-input:checked').forEach(input => {
+            checkedNames.add(input.getAttribute('name'));
+        });
+        
+        const count = checkedNames.size;
+        const percentage = totalQuestionsCount > 0 ? (count / totalQuestionsCount) * 100 : 0;
+        
+        if (progressBar) progressBar.style.width = percentage + '%';
+        if (answeredCountDisplay) answeredCountDisplay.textContent = count;
+    }
+
+    // Attach event listener to each input
+    questionInputs.forEach(input => {
+        input.addEventListener('change', updateProgress);
+    });
+
+    // Initial run
+    updateProgress();
+});
+</script>
+{% endblock %}

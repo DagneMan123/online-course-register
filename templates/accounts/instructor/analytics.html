@@ -1,0 +1,723 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Analytics - EduFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .analytics-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .analytics-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+    }
+    
+    .student-group {
+        background: #f8f9fa;
+        border: 1px solid #e9ecef !important;
+        transition: all 0.3s ease;
+    }
+    
+    .student-group:hover {
+        background: #f1f3f4;
+        border-color: #667eea !important;
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.1);
+    }
+    
+    .student-header {
+        border-bottom: 1px solid #e9ecef;
+        padding-bottom: 1rem;
+        margin-bottom: 1rem !important;
+    }
+    
+    .avatar-circle {
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 18px;
+        text-transform: uppercase;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .progress {
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    
+    .progress-bar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: 600;
+        font-size: 12px;
+        text-shadow: 1px 1px 1px rgba(0,0,0,0.3);
+    }
+    
+    .progress-bar.bg-light {
+        color: #6c757d !important;
+        text-shadow: none;
+    }
+    
+    .badge {
+        font-size: 0.75em;
+        padding: 0.5em 0.75em;
+    }
+    
+    .badge i {
+        margin-right: 0.25rem;
+    }
+    
+    .courses-table .table {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    
+    .courses-table .table th {
+        background: #667eea;
+        color: white;
+        border: none;
+        font-size: 0.8rem;
+        padding: 0.75rem 0.5rem;
+    }
+    
+    .courses-table .table td {
+        padding: 0.75rem 0.5rem;
+        border-color: #f1f3f4;
+        vertical-align: middle;
+    }
+    
+    .courses-table .table tbody tr:hover {
+        background-color: #f8f9fa;
+    }
+    
+    @media (max-width: 768px) {
+        .student-header {
+            flex-direction: column;
+            align-items: flex-start !important;
+            gap: 1rem;
+        }
+        
+        .student-stats {
+            width: 100%;
+            justify-content: space-around;
+        }
+        
+        .avatar-circle {
+            width: 40px;
+            height: 40px;
+            font-size: 16px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-graph-up"></i> Student Analytics
+            </h1>
+            <p class="text-muted">Track your student enrollments and progress with real-time data</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'export_analytics_csv' %}" class="btn btn-success me-2">
+                <i class="bi bi-download"></i> Download CSV Report
+            </a>
+            <a href="{% url 'instructor_dashboard' %}" class="btn btn-outline-primary">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card analytics-card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title text-muted mb-1">Total Students</h6>
+                            <h2 class="mb-0 text-primary">{{ total_students }}</h2>
+                            <small class="text-success">
+                                <i class="bi bi-arrow-up"></i> Active learners
+                            </small>
+                        </div>
+                        <div class="text-primary" style="font-size: 2rem;">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card analytics-card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title text-muted mb-1">Active Courses</h6>
+                            <h2 class="mb-0 text-info">{{ active_courses }}</h2>
+                            <small class="text-info">
+                                <i class="bi bi-book"></i> Published
+                            </small>
+                        </div>
+                        <div class="text-info" style="font-size: 2rem;">
+                            <i class="bi bi-book-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card analytics-card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title text-muted mb-1">Total Enrollments</h6>
+                            <h2 class="mb-0 text-success">{{ enrollments|length }}</h2>
+                            <small class="text-success">
+                                <i class="bi bi-graph-up"></i> All time
+                            </small>
+                        </div>
+                        <div class="text-success" style="font-size: 2rem;">
+                            <i class="bi bi-graph-up"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card analytics-card border-0 shadow-sm">
+                <div class="card-body text-center">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="card-title text-muted mb-1">Grouped Students</h6>
+                            <h2 class="mb-0 text-warning">{{ grouped_students|length }}</h2>
+                            <small class="text-warning">
+                                <i class="bi bi-collection"></i> Organized
+                            </small>
+                        </div>
+                        <div class="text-warning" style="font-size: 2rem;">
+                            <i class="bi bi-collection"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filter Controls -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+                        <input type="text" class="form-control" name="search" 
+                               placeholder="Search students or courses..." 
+                               value="{{ search_query }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" name="status">
+                        <option value="">All Statuses</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                        <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="dropped" {% if status_filter == 'dropped' %}selected{% endif %}>Dropped</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-funnel"></i> Filter
+                        </button>
+                        <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-clockwise"></i> Reset
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Student Analytics - Grouped by Student -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-people"></i> Student Progress Analytics
+                </h5>
+                <div class="d-flex gap-2">
+                    <span class="badge bg-info">{{ grouped_students|length }} Students</span>
+                    <span class="badge bg-success">{{ enrollments|length }} Enrollments</span>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if grouped_students %}
+                <!-- Grouped by Student Layout -->
+                <div class="student-groups">
+                    {% for student_data in grouped_students %}
+                        <div class="student-group mb-4 p-3 border rounded">
+                            <!-- Student Header -->
+                            <div class="student-header d-flex justify-content-between align-items-center mb-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="avatar-circle me-3">
+                                        {{ student_data.student.first_name|first|default:student_data.student.username|first }}
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-1">{{ student_data.student.get_full_name|default:student_data.student.username }}</h6>
+                                        <small class="text-muted">{{ student_data.student.email }}</small>
+                                    </div>
+                                </div>
+                                <div class="student-stats d-flex gap-3">
+                                    <div class="text-center">
+                                        <div class="fw-bold text-primary">{{ student_data.total_enrollments }}</div>
+                                        <small class="text-muted">Course{{ student_data.total_enrollments|pluralize }}</small>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="fw-bold text-success">{{ student_data.completed_courses }}</div>
+                                        <small class="text-muted">Completed</small>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="fw-bold text-info">{{ student_data.average_progress }}%</div>
+                                        <small class="text-muted">Avg Progress</small>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="fw-bold text-warning">{{ student_data.total_time_spent }}</div>
+                                        <small class="text-muted">Minutes</small>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="fw-bold text-secondary" style="font-size: 0.85rem;">
+                                            {% if student_data.last_active %}
+                                                {{ student_data.last_active|timesince }} ago
+                                            {% else %}
+                                                Never
+                                            {% endif %}
+                                        </div>
+                                        <small class="text-muted">Last Active</small>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Student's Courses -->
+                            <div class="courses-table">
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Course</th>
+                                                <th>Progress</th>
+                                                <th>Status</th>
+                                                <th>Enrolled</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for enrollment in student_data.enrollments %}
+                                                <tr>
+                                                    <td>
+                                                        <div>
+                                                            <strong>{{ enrollment.course.title }}</strong>
+                                                            <br>
+                                                            <small class="text-muted">{{ enrollment.course.category.name|default:"Uncategorized" }}</small>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="progress" style="height: 20px; min-width: 100px;">
+                                                            {% if enrollment.progress_percentage > 0 %}
+                                                                <div class="progress-bar 
+                                                                    {% if enrollment.progress_percentage == 100 %}bg-success
+                                                                    {% elif enrollment.progress_percentage >= 75 %}bg-info
+                                                                    {% elif enrollment.progress_percentage >= 50 %}bg-warning
+                                                                    {% else %}bg-danger{% endif %}" 
+                                                                    style="width: {{ enrollment.progress_percentage }}%">
+                                                                    {{ enrollment.progress_percentage }}%
+                                                                </div>
+                                                            {% else %}
+                                                                <div class="progress-bar bg-light text-dark" style="width: 100%">
+                                                                    0%
+                                                                </div>
+                                                            {% endif %}
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        {% if enrollment.status == 'completed' %}
+                                                            <span class="badge bg-success">
+                                                                <i class="bi bi-check-circle"></i> Completed
+                                                            </span>
+                                                        {% elif enrollment.status == 'active' %}
+                                                            <span class="badge bg-info">
+                                                                <i class="bi bi-play-circle"></i> Active
+                                                            </span>
+                                                        {% elif enrollment.status == 'dropped' %}
+                                                            <span class="badge bg-secondary">
+                                                                <i class="bi bi-x-circle"></i> Dropped
+                                                            </span>
+                                                        {% else %}
+                                                            <span class="badge bg-secondary">{{ enrollment.status|title }}</span>
+                                                        {% endif %}
+                                                    </td>
+                                                    <td>
+                                                        <div>
+                                                            <strong>{{ enrollment.enrolled_at|date:"M d, Y" }}</strong>
+                                                            <br>
+                                                            <small class="text-muted">{{ enrollment.enrolled_at|timesince }} ago</small>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="btn-group btn-group-sm" role="group">
+                                                            <a href="{% url 'quiz_drilldown' enrollment.student.id enrollment.course.id %}" 
+                                                               class="btn btn-outline-success" 
+                                                               title="Quiz Drill-down">
+                                                                <i class="bi bi-bar-chart-line"></i>
+                                                            </a>
+                                                            <button class="btn btn-outline-primary" 
+                                                                    title="Message Student"
+                                                                    data-bs-toggle="modal" 
+                                                                    data-bs-target="#messageModal"
+                                                                    onclick="openMessageModal('{{ enrollment.student.id }}', '{{ enrollment.student.get_full_name|default:enrollment.student.username }}', '{{ enrollment.student.email }}', '{{ enrollment.course.title }}')">
+                                                                <i class="bi bi-chat-dots"></i>
+                                                            </button>
+                                                            <a href="{% url 'student_detailed_report' enrollment.student.id %}" 
+                                                               class="btn btn-outline-info" 
+                                                               title="View Full Report">
+                                                                <i class="bi bi-graph-up"></i>
+                                                            </a>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <!-- Filter Results Summary -->
+                {% if search_query or status_filter %}
+                    <div class="mt-3 p-3 bg-light rounded">
+                        <h6><i class="bi bi-funnel"></i> Filter Results</h6>
+                        <p class="mb-0">
+                            Showing {{ grouped_students|length }} student{{ grouped_students|length|pluralize }} 
+                            with {{ enrollments|length }} enrollment{{ enrollments|length|pluralize }}
+                            {% if search_query %}matching "{{ search_query }}"{% endif %}
+                            {% if status_filter %}with status "{{ status_filter|title }}"{% endif %}
+                        </p>
+                    </div>
+                {% endif %}
+                
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-people" style="font-size: 3rem; color: #ccc;"></i>
+                    <p class="text-muted mt-3">
+                        {% if search_query or status_filter %}
+                            No students match your search criteria.
+                        {% else %}
+                            No student enrollments yet. Students will appear here once they enroll in your courses.
+                        {% endif %}
+                    </p>
+                    {% if search_query or status_filter %}
+                        <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-arrow-clockwise"></i> Clear Filters
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Message Student Modal -->
+<div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="messageModalLabel">
+                    <i class="bi bi-chat-dots me-2"></i>
+                    Send Message to Student
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="messageForm" method="post" action="{% url 'send_student_message' %}">
+                    {% csrf_token %}
+                    <input type="hidden" id="studentId" name="student_id">
+                    <input type="hidden" id="courseTitle" name="course_title">
+                    
+                    <!-- Student Info -->
+                    <div class="alert alert-info mb-3">
+                        <div class="d-flex align-items-center">
+                            <div class="avatar-circle me-3" id="modalAvatar">
+                                <!-- Will be populated by JavaScript -->
+                            </div>
+                            <div>
+                                <strong id="modalStudentName"><!-- Will be populated by JavaScript --></strong>
+                                <br>
+                                <small id="modalStudentEmail" class="text-muted"><!-- Will be populated by JavaScript --></small>
+                                <br>
+                                <small><strong>Course:</strong> <span id="modalCourseTitle"><!-- Will be populated by JavaScript --></span></small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Message Type -->
+                    <div class="mb-3">
+                        <label for="messageType" class="form-label">Message Type</label>
+                        <select class="form-select" id="messageType" name="message_type" required>
+                            <option value="">Select message type...</option>
+                            <option value="encouragement">Encouragement</option>
+                            <option value="progress_check">Progress Check-in</option>
+                            <option value="assignment_reminder">Assignment Reminder</option>
+                            <option value="course_update">Course Update</option>
+                            <option value="general">General Message</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Subject -->
+                    <div class="mb-3">
+                        <label for="messageSubject" class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="messageSubject" name="subject" 
+                               placeholder="Enter message subject..." required>
+                    </div>
+                    
+                    <!-- Message Content -->
+                    <div class="mb-3">
+                        <label for="messageContent" class="form-label">Message</label>
+                        <textarea class="form-control" id="messageContent" name="message" rows="5" 
+                                  placeholder="Type your message here..." required></textarea>
+                        <div class="form-text">You can use basic formatting and the student will receive this via email and in-app notification.</div>
+                    </div>
+                    
+                    <!-- Send Options -->
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="sendEmail" name="send_email" checked>
+                            <label class="form-check-label" for="sendEmail">
+                                Send as Email
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="sendNotification" name="send_notification" checked>
+                            <label class="form-check-label" for="sendNotification">
+                                Send as In-App Notification
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Templates -->
+                    <div class="mb-3">
+                        <label class="form-label">Quick Templates</label>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="useTemplate('encouragement')">
+                                Encouragement
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="useTemplate('progress')">
+                                Progress Check
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="useTemplate('reminder')">
+                                Assignment Reminder
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+                <button type="submit" form="messageForm" class="btn btn-primary">
+                    <i class="bi bi-send"></i> Send Message
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Global variables for modal
+let currentStudentData = {};
+
+// Open message modal with student data
+function openMessageModal(studentId, studentName, studentEmail, courseTitle) {
+    currentStudentData = {
+        id: studentId,
+        name: studentName,
+        email: studentEmail,
+        course: courseTitle
+    };
+    
+    // Populate modal with student data
+    document.getElementById('studentId').value = studentId;
+    document.getElementById('courseTitle').value = courseTitle;
+    document.getElementById('modalStudentName').textContent = studentName;
+    document.getElementById('modalStudentEmail').textContent = studentEmail;
+    document.getElementById('modalCourseTitle').textContent = courseTitle;
+    
+    // Set avatar
+    const avatar = document.getElementById('modalAvatar');
+    avatar.textContent = studentName.charAt(0).toUpperCase();
+    
+    // Clear form
+    document.getElementById('messageForm').reset();
+    document.getElementById('studentId').value = studentId;
+    document.getElementById('courseTitle').value = courseTitle;
+}
+
+// Message templates
+const messageTemplates = {
+    encouragement: {
+        subject: "Keep up the great work!",
+        message: `Hi ${currentStudentData.name || '[Student Name]'},\n\nI wanted to reach out and let you know that I've been following your progress in ${currentStudentData.course || '[Course Name]'}, and I'm really impressed with your dedication!\n\nKeep up the excellent work. If you have any questions or need help with anything, please don't hesitate to reach out.\n\nBest regards,\n[Your Name]`
+    },
+    progress: {
+        subject: "How are you doing with the course?",
+        message: `Hi ${currentStudentData.name || '[Student Name]'},\n\nI hope you're enjoying ${currentStudentData.course || '[Course Name]'}! I wanted to check in and see how you're finding the material so far.\n\nIf you're facing any challenges or have questions about the content, I'm here to help. Feel free to reach out anytime.\n\nLooking forward to hearing from you!\n\nBest regards,\n[Your Name]`
+    },
+    reminder: {
+        subject: "Friendly reminder about your course progress",
+        message: `Hi ${currentStudentData.name || '[Student Name]'},\n\nI hope you're doing well! I noticed it's been a while since your last activity in ${currentStudentData.course || '[Course Name]'}.\n\nI wanted to send a friendly reminder that there are some great lessons waiting for you. If you're having any difficulties or need support, please let me know.\n\nI'm here to help you succeed!\n\nBest regards,\n[Your Name]`
+    }
+};
+
+// Use message template
+function useTemplate(templateType) {
+    const template = messageTemplates[templateType];
+    if (template) {
+        document.getElementById('messageSubject').value = template.subject;
+        document.getElementById('messageContent').value = template.message;
+        document.getElementById('messageType').value = templateType;
+    }
+}
+
+// Enhanced analytics functions
+function sendMessage(studentId, studentName) {
+    // This function is now handled by the modal
+    console.log('Opening message modal for:', studentName);
+}
+
+function viewDetails(enrollmentId) {
+    alert(`View detailed analytics for enrollment ID: ${enrollmentId}\n\nThis will show comprehensive progress details, time spent, quiz scores, and learning patterns.`);
+}
+
+// Progress bar animation
+document.addEventListener('DOMContentLoaded', function() {
+    const progressBars = document.querySelectorAll('.progress-bar');
+    
+    progressBars.forEach(bar => {
+        const width = bar.style.width;
+        bar.style.width = '0%';
+        
+        setTimeout(() => {
+            bar.style.transition = 'width 1s ease-in-out';
+            bar.style.width = width;
+        }, 100);
+    });
+    
+    // Initialize Bootstrap tooltips
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
+// Search functionality
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.querySelector('input[name="search"]');
+    const statusSelect = document.querySelector('select[name="status"]');
+    
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                this.closest('form').submit();
+            }
+        });
+    }
+    
+    if (statusSelect) {
+        statusSelect.addEventListener('change', function() {
+            this.closest('form').submit();
+        });
+    }
+});
+
+// Form submission handling
+document.getElementById('messageForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const submitBtn = document.querySelector('#messageModal .btn-primary');
+    const originalText = submitBtn.innerHTML;
+    
+    // Show loading state
+    submitBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Sending...';
+    submitBtn.disabled = true;
+    
+    // Simulate sending (replace with actual AJAX call)
+    setTimeout(() => {
+        // Show success message
+        const modal = bootstrap.Modal.getInstance(document.getElementById('messageModal'));
+        modal.hide();
+        
+        // Show success toast
+        showToast('Message sent successfully!', 'success');
+        
+        // Reset button
+        submitBtn.innerHTML = originalText;
+        submitBtn.disabled = false;
+        
+        // Reset form
+        this.reset();
+    }, 2000);
+});
+
+// Toast notification function
+function showToast(message, type = 'info') {
+    const toastContainer = document.getElementById('toastContainer') || createToastContainer();
+    
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-white bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi bi-${type === 'success' ? 'check-circle' : 'info-circle'} me-2"></i>
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    
+    toastContainer.appendChild(toast);
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+    
+    toast.addEventListener('hidden.bs.toast', () => {
+        toast.remove();
+    });
+}
+
+function createToastContainer() {
+    const container = document.createElement('div');
+    container.id = 'toastContainer';
+    container.className = 'toast-container position-fixed top-0 end-0 p-3';
+    container.style.zIndex = '9999';
+    document.body.appendChild(container);
+    return container;
+}
+</script>
+{% endblock %}

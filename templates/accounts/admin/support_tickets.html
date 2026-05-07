@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+
+{% block title %}Support Tickets - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tickets-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+    
+    .status-badges {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 2rem;
+        flex-wrap: wrap;
+    }
+    
+    .status-badge {
+        background: white;
+        padding: 1rem;
+        border-radius: 8px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        min-width: 120px;
+    }
+    
+    .status-badge-count {
+        font-size: 1.8rem;
+        font-weight: 700;
+        color: #667eea;
+    }
+    
+    .status-badge-label {
+        font-size: 0.85rem;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-top: 0.5rem;
+    }
+    
+    .filter-section {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .tickets-table {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .tickets-table table {
+        margin-bottom: 0;
+    }
+    
+    .tickets-table thead {
+        background-color: #f8fafc;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    
+    .tickets-table th {
+        padding: 1rem;
+        font-weight: 600;
+        color: #475569;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+        letter-spacing: 0.5px;
+    }
+    
+    .tickets-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    
+    .tickets-table tbody tr:hover {
+        background-color: #f8fafc;
+    }
+    
+    .ticket-subject {
+        font-weight: 600;
+        color: #1e293b;
+    }
+    
+    .ticket-user {
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+    
+    .badge-status {
+        display: inline-block;
+        padding: 0.4rem 0.8rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    
+    .badge-open {
+        background-color: #dbeafe;
+        color: #1e40af;
+    }
+    
+    .badge-in-progress {
+        background-color: #fef3c7;
+        color: #92400e;
+    }
+    
+    .badge-resolved {
+        background-color: #dcfce7;
+        color: #166534;
+    }
+    
+    .badge-closed {
+        background-color: #f3f4f6;
+        color: #374151;
+    }
+    
+    .badge-priority {
+        display: inline-block;
+        padding: 0.3rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+    
+    .badge-priority-low {
+        background-color: #dbeafe;
+        color: #1e40af;
+    }
+    
+    .badge-priority-medium {
+        background-color: #fef3c7;
+        color: #92400e;
+    }
+    
+    .badge-priority-high {
+        background-color: #fed7aa;
+        color: #92400e;
+    }
+    
+    .badge-priority-urgent {
+        background-color: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 0.5rem;
+    }
+    
+    .btn-sm {
+        padding: 0.4rem 0.8rem;
+        font-size: 0.85rem;
+    }
+    
+    .ticket-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 1050;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .ticket-modal.show {
+        display: flex;
+    }
+    
+    .ticket-modal-content {
+        background: white;
+        border-radius: 12px;
+        max-width: 600px;
+        width: 90%;
+        max-height: 80vh;
+        overflow-y: auto;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="tickets-header">
+        <div>
+            <h1 class="h3 mb-1">Support Tickets</h1>
+            <p class="text-muted">Manage user support requests and issues</p>
+        </div>
+    </div>
+    
+    <!-- Status Overview -->
+    <div class="status-badges">
+        <div class="status-badge">
+            <div class="status-badge-count">{{ status_counts.open }}</div>
+            <div class="status-badge-label">Open</div>
+        </div>
+        <div class="status-badge">
+            <div class="status-badge-count">{{ status_counts.in_progress }}</div>
+            <div class="status-badge-label">In Progress</div>
+        </div>
+        <div class="status-badge">
+            <div class="status-badge-count">{{ status_counts.resolved }}</div>
+            <div class="status-badge-label">Resolved</div>
+        </div>
+        <div class="status-badge">
+            <div class="status-badge-count">{{ status_counts.closed }}</div>
+            <div class="status-badge-label">Closed</div>
+        </div>
+    </div>
+    
+    <!-- Filters -->
+    <div class="filter-section">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label for="search" class="form-label">Search</label>
+                <input type="text" name="search" id="search" class="form-control" 
+                       placeholder="Subject, user..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-3">
+                <label for="status" class="form-label">Status</label>
+                <select name="status" id="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="priority" class="form-label">Priority</label>
+                <select name="priority" id="priority" class="form-select">
+                    <option value="">All Priorities</option>
+                    {% for value, label in priority_choices %}
+                    <option value="{{ value }}" {% if priority_filter == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+                <a href="{% url 'support_tickets' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Tickets Table -->
+    <div class="tickets-table">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Subject</th>
+                    <th>User</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Assigned To</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ticket in page_obj %}
+                <tr>
+                    <td>
+                        <div class="ticket-subject">{{ ticket.subject }}</div>
+                    </td>
+                    <td>
+                        <div class="ticket-user">{{ ticket.user.get_full_name }}</div>
+                        <small class="text-muted">{{ ticket.user.email }}</small>
+                    </td>
+                    <td>
+                        <span class="badge-status badge-{{ ticket.status }}">
+                            {{ ticket.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge-priority badge-priority-{{ ticket.priority }}">
+                            {{ ticket.get_priority_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if ticket.assigned_to %}
+                        <small>{{ ticket.assigned_to.get_full_name }}</small>
+                        {% else %}
+                        <small class="text-muted">Unassigned</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <small class="text-muted">{{ ticket.created_at|date:"M d, Y" }}</small>
+                    </td>
+                    <td>
+                        <a href="{% url 'ticket_detail_admin' ticket.id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-eye"></i> View
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox"></i> No tickets found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if priority_filter %}&priority={{ priority_filter }}{% endif %}">First</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if priority_filter %}&priority={{ priority_filter }}{% endif %}">Previous</a>
+            </li>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if priority_filter %}&priority={{ priority_filter }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if priority_filter %}&priority={{ priority_filter }}{% endif %}">Next</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if priority_filter %}&priority={{ priority_filter }}{% endif %}">Last</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+{% endblock %}

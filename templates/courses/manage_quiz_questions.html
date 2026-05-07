@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Quiz Questions - {{ lesson.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="mb-1">Quiz Questions</h1>
+                <p class="text-muted">{{ lesson.title }} - {{ course.title }}</p>
+            </div>
+            <div class="btn-group" role="group">
+                <a href="{% url 'add_question' quiz.id %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Add Question
+                </a>
+                <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#aiModal">
+                    <i class="bi bi-stars"></i> Generate with AI
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Questions List -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-check"></i> Questions ({{ questions.count }})
+                </h5>
+                <div class="d-flex gap-2">
+                    <span class="badge bg-primary">Passing Score: {{ quiz.passing_score }}%</span>
+                    {% if quiz.max_attempts %}
+                        <span class="badge bg-info">Max Attempts: {{ quiz.max_attempts }}</span>
+                    {% else %}
+                        <span class="badge bg-info">Max Attempts: 3</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if questions %}
+                <div class="list-group list-group-flush">
+                    {% for question in questions %}
+                        <div class="list-group-item px-0 py-3 border-bottom">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="flex-grow-1">
+                                    <div class="d-flex align-items-center mb-2">
+                                        <span class="badge bg-primary me-2">Q{{ question.order }}</span>
+                                        <h6 class="mb-0">{{ question.text }}</h6>
+                                        {% if question.is_ai_generated %}
+                                            <span class="badge bg-info ms-2">AI Generated</span>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <!-- Options -->
+                                    <div class="ms-4 mt-2">
+                                        {% for option in question.options.all|dictsort:"order" %}
+                                            <div class="mb-2">
+                                                <small>
+                                                    {% if option.is_correct %}
+                                                        <span class="badge bg-success">✓ Correct</span>
+                                                    {% else %}
+                                                        <span class="badge bg-light text-dark">Option</span>
+                                                    {% endif %}
+                                                    {{ option.text }}
+                                                </small>
+                                                {% if option.explanation %}
+                                                    <br>
+                                                    <small class="text-muted">Explanation: {{ option.explanation }}</small>
+                                                {% endif %}
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <div class="ms-3">
+                                    <a href="{% url 'edit_question' question.id %}" class="btn btn-sm btn-outline-primary" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <form method="post" action="{% url 'delete_question' question.id %}" style="display: inline;" onsubmit="return confirm('Delete this question?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                    <p class="text-muted mt-3">No questions yet. Add your first question to get started!</p>
+                    <a href="{% url 'add_question' quiz.id %}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i> Add Question
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Back Button -->
+    <div class="mt-4">
+        <a href="{% url 'manage_curriculum' course.id %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Curriculum
+        </a>
+    </div>
+</div>
+
+<!-- AI Generation Modal -->
+<div class="modal fade" id="aiModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="bi bi-stars"></i> Generate Quiz with AI
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="aiStatus">
+                    <p>This feature will automatically generate quiz questions based on the lesson description.</p>
+                    <p class="text-muted small">You'll be able to review and edit all generated questions before they go live.</p>
+                </div>
+                <div id="aiProcessing" style="display: none;">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Generating...</span>
+                        </div>
+                        <p>Generating from Lesson Description...</p>
+                        <p class="text-muted small">This should take just a few seconds.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="aiCancelBtn">Cancel</button>
+                <button type="button" class="btn btn-primary" id="aiGenerateBtn" onclick="generateQuizAsync()">
+                    <i class="bi bi-stars"></i> Generate Questions
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// SIMPLIFIED: Asynchronous quiz generation with validation
+function generateQuizAsync() {
+    const lessonId = {{ lesson.id }};
+    const generateBtn = document.getElementById('aiGenerateBtn');
+    const cancelBtn = document.getElementById('aiCancelBtn');
+    const statusDiv = document.getElementById('aiStatus');
+    const processingDiv = document.getElementById('aiProcessing');
+    
+    console.log('Starting async quiz generation for lesson', lessonId);
+    
+    // Show processing state
+    generateBtn.disabled = true;
+    cancelBtn.disabled = true;
+    statusDiv.style.display = 'none';
+    processingDiv.style.display = 'block';
+    
+    // Call async generation endpoint
+    fetch(`/courses/lesson/${lessonId}/quiz/generate-ai-async/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log('Generation response:', data);
+        
+        if (data.status === 'success') {
+            // Quiz generated successfully
+            console.log('Quiz generated successfully, redirecting...');
+            setTimeout(() => {
+                window.location.href = data.redirect_url;
+            }, 1000);
+        } else if (data.status === 'error') {
+            // Error occurred - show alert
+            console.error('Generation error:', data.message);
+            alert('Error: ' + data.message);
+            generateBtn.disabled = false;
+            cancelBtn.disabled = false;
+            statusDiv.style.display = 'block';
+            processingDiv.style.display = 'none';
+        }
+    })
+    .catch(error => {
+        console.error('Fetch error:', error);
+        alert('Error: ' + error.message);
+        generateBtn.disabled = false;
+        cancelBtn.disabled = false;
+        statusDiv.style.display = 'block';
+        processingDiv.style.display = 'none';
+    });
+}
+</script>
+
+<style>
+.list-group-item {
+    transition: background-color 0.2s;
+}
+
+.list-group-item:hover {
+    background-color: #f8f9fa;
+}
+
+.badge {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.6rem;
+}
+</style>
+{% endblock %}

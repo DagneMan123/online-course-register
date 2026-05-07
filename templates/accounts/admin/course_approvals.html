@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Course Approvals - Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2><i class="bi bi-check-circle"></i> Course Approval System</h2>
+                    <p class="text-muted">Review and approve pending courses</p>
+                </div>
+                <a href="{% url 'admin_portal' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Admin Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card border-warning">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Pending Approval</h6>
+                            <h3 class="mb-0">{{ total_pending }}</h3>
+                        </div>
+                        <div class="text-warning">
+                            <i class="bi bi-clock-history" style="font-size: 2.5rem;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-success">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Published</h6>
+                            <h3 class="mb-0">{{ total_published }}</h3>
+                        </div>
+                        <div class="text-success">
+                            <i class="bi bi-check-circle-fill" style="font-size: 2.5rem;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-danger">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Rejected</h6>
+                            <h3 class="mb-0">{{ total_rejected }}</h3>
+                        </div>
+                        <div class="text-danger">
+                            <i class="bi bi-x-circle-fill" style="font-size: 2.5rem;"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Courses List -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="bi bi-list-check"></i> Pending Courses ({{ total_pending }})</h5>
+        </div>
+        <div class="card-body">
+            {% if pending_courses %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Course</th>
+                                <th>Instructor</th>
+                                <th>Category</th>
+                                <th>Price</th>
+                                <th>Submitted</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for course in pending_courses %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        {% if course.thumbnail %}
+                                            <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" 
+                                                 class="rounded me-2" style="width: 60px; height: 40px; object-fit: cover;">
+                                        {% else %}
+                                            <div class="bg-secondary rounded me-2 d-flex align-items-center justify-content-center" 
+                                                 style="width: 60px; height: 40px;">
+                                                <i class="bi bi-book text-white"></i>
+                                            </div>
+                                        {% endif %}
+                                        <div>
+                                            <strong>{{ course.title }}</strong>
+                                            <br>
+                                            <small class="text-muted">{{ course.description|truncatewords:10 }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <i class="bi bi-person-circle"></i> {{ course.instructor.get_full_name }}
+                                    <br>
+                                    <small class="text-muted">{{ course.instructor.email }}</small>
+                                </td>
+                                <td>
+                                    {% if course.category %}
+                                        <span class="badge bg-info">{{ course.category.name }}</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Uncategorized</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if course.price_type == 'free' %}
+                                        <span class="badge bg-success">Free</span>
+                                    {% else %}
+                                        <strong>${{ course.price }}</strong>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <small>{{ course.updated_at|date:"M d, Y" }}</small>
+                                    <br>
+                                    <small class="text-muted">{{ course.updated_at|timesince }} ago</small>
+                                </td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <!-- Preview Button -->
+                                        <a href="{% url 'course_detail' course.slug %}" 
+                                           class="btn btn-sm btn-outline-primary" 
+                                           target="_blank" 
+                                           title="Preview Course">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        
+                                        <!-- Approve Button -->
+                                        <form method="post" action="{% url 'approve_course' course.id %}" 
+                                              class="d-inline" 
+                                              onsubmit="return confirm('Approve this course and publish it?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-success" title="Approve">
+                                                <i class="bi bi-check-lg"></i> Approve
+                                            </button>
+                                        </form>
+                                        
+                                        <!-- Reject Button -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-danger" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#rejectModal{{ course.id }}"
+                                                title="Reject">
+                                            <i class="bi bi-x-lg"></i> Reject
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <!-- Reject Modal -->
+                            <div class="modal fade" id="rejectModal{{ course.id }}" tabindex="-1">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header bg-danger text-white">
+                                            <h5 class="modal-title">Reject Course: {{ course.title }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <form method="post" action="{% url 'reject_course' course.id %}">
+                                            {% csrf_token %}
+                                            <div class="modal-body">
+                                                <div class="alert alert-warning">
+                                                    <i class="bi bi-exclamation-triangle"></i>
+                                                    The instructor will be notified with your rejection reason.
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="rejection_reason{{ course.id }}" class="form-label">
+                                                        <strong>Rejection Reason *</strong>
+                                                    </label>
+                                                    <textarea class="form-control" 
+                                                              id="rejection_reason{{ course.id }}" 
+                                                              name="rejection_reason" 
+                                                              rows="4" 
+                                                              required
+                                                              placeholder="e.g., Poor video quality, Incomplete content, Copyright issues..."></textarea>
+                                                    <small class="text-muted">Be specific so the instructor can fix the issues.</small>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="bi bi-x-circle"></i> Reject Course
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                {% if page_obj.has_other_pages %}
+                <nav aria-label="Course pagination">
+                    <ul class="pagination justify-content-center">
+                        {% if page_obj.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                            </li>
+                        {% endif %}
+
+                        {% for num in page_obj.paginator.page_range %}
+                            {% if page_obj.number == num %}
+                                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+                            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                                <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if page_obj.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
+                    <h4 class="mt-3">No Pending Courses</h4>
+                    <p class="text-muted">All courses have been reviewed. Great job!</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.table td {
+    vertical-align: middle;
+}
+
+.btn-group .btn {
+    border-radius: 0;
+}
+
+.btn-group .btn:first-child {
+    border-top-left-radius: 0.25rem;
+    border-bottom-left-radius: 0.25rem;
+}
+
+.btn-group .btn:last-child {
+    border-top-right-radius: 0.25rem;
+    border-bottom-right-radius: 0.25rem;
+}
+</style>
+{% endblock %}

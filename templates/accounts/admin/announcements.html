@@ -1,0 +1,518 @@
+{% extends 'base.html' %}
+
+{% block title %}Announcements - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .announcements-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+    
+    .btn-create {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        font-weight: 600;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .btn-create:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        color: white;
+    }
+    
+    .filter-section {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .announcements-list {
+        display: grid;
+        gap: 1.5rem;
+    }
+    
+    .announcement-card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        border-left: 4px solid #667eea;
+        transition: all 0.3s ease;
+    }
+    
+    .announcement-card:hover {
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+        transform: translateY(-2px);
+    }
+    
+    .announcement-card.inactive {
+        opacity: 0.6;
+        border-left-color: #cbd5e1;
+    }
+    
+    .announcement-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 1rem;
+    }
+    
+    .announcement-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0;
+    }
+    
+    .announcement-meta {
+        display: flex;
+        gap: 1rem;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 0.5rem;
+    }
+    
+    .badge-audience {
+        display: inline-block;
+        padding: 0.3rem 0.8rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background-color: #e0e7ff;
+        color: #3730a3;
+    }
+    
+    .badge-status {
+        display: inline-block;
+        padding: 0.3rem 0.8rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+    
+    .badge-active {
+        background-color: #dcfce7;
+        color: #166534;
+    }
+    
+    .badge-inactive {
+        background-color: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .announcement-message {
+        color: #475569;
+        line-height: 1.6;
+        margin: 1rem 0;
+    }
+    
+    .announcement-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 1rem;
+        border-top: 1px solid #e2e8f0;
+        font-size: 0.9rem;
+        color: #64748b;
+    }
+    
+    .announcement-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+    
+    .btn-action {
+        padding: 0.4rem 0.8rem;
+        border-radius: 6px;
+        border: none;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-edit {
+        background-color: #e0e7ff;
+        color: #3730a3;
+    }
+    
+    .btn-edit:hover {
+        background-color: #c7d2fe;
+    }
+    
+    .btn-toggle {
+        background-color: #fef3c7;
+        color: #92400e;
+    }
+    
+    .btn-toggle:hover {
+        background-color: #fde68a;
+    }
+    
+    .btn-delete {
+        background-color: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .btn-delete:hover {
+        background-color: #fecaca;
+    }
+    
+    .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(0, 0, 0, 0.5);
+        z-index: 1050;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .modal-overlay.show {
+        display: flex;
+    }
+    
+    .modal-content {
+        background: white;
+        border-radius: 12px;
+        padding: 2rem;
+        max-width: 600px;
+        width: 90%;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    }
+    
+    .modal-header {
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    
+    .modal-header h2 {
+        margin: 0;
+        color: #1e293b;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-label {
+        font-weight: 600;
+        color: #1e293b;
+        margin-bottom: 0.5rem;
+        display: block;
+    }
+    
+    .form-control {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        font-size: 1rem;
+        width: 100%;
+        transition: all 0.3s ease;
+    }
+    
+    .form-control:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    textarea.form-control {
+        resize: vertical;
+        min-height: 120px;
+    }
+    
+    .modal-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e2e8f0;
+    }
+    
+    .btn-submit {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        font-weight: 600;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        flex: 1;
+    }
+    
+    .btn-submit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    
+    .btn-cancel {
+        background-color: #e2e8f0;
+        border: none;
+        color: #475569;
+        font-weight: 600;
+        padding: 0.75rem 1.5rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        flex: 1;
+    }
+    
+    .btn-cancel:hover {
+        background-color: #cbd5e1;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: #64748b;
+    }
+    
+    .empty-state i {
+        font-size: 3rem;
+        color: #cbd5e1;
+        margin-bottom: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="announcements-header">
+        <div>
+            <h1 class="h3 mb-1">Announcements</h1>
+            <p class="text-muted">Create and manage global platform announcements</p>
+        </div>
+        <button class="btn-create" onclick="openCreateModal()">
+            <i class="bi bi-plus-circle"></i> New Announcement
+        </button>
+    </div>
+    
+    <!-- Filters -->
+    <div class="filter-section">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label for="audience" class="form-label">Audience</label>
+                <select name="audience" id="audience" class="form-select">
+                    <option value="">All Audiences</option>
+                    {% for value, label in audience_choices %}
+                    <option value="{{ value }}" {% if audience_filter == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="active" class="form-label">Status</label>
+                <select name="active" id="active" class="form-select">
+                    <option value="">All Statuses</option>
+                    <option value="active" {% if active_filter == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if active_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+                <a href="{% url 'announcements' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Announcements List -->
+    {% if page_obj %}
+    <div class="announcements-list">
+        {% for announcement in page_obj %}
+        <div class="announcement-card {% if not announcement.is_active %}inactive{% endif %}">
+            <div class="announcement-header">
+                <h3 class="announcement-title">{{ announcement.title }}</h3>
+                <div class="announcement-actions">
+                    <button class="btn-action btn-toggle" onclick="toggleAnnouncement({{ announcement.id }})">
+                        <i class="bi bi-toggle-{% if announcement.is_active %}on{% else %}off{% endif %}"></i>
+                    </button>
+                    <button class="btn-action btn-edit" onclick="openEditModal({{ announcement.id }})">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    <button class="btn-action btn-delete" onclick="deleteAnnouncement({{ announcement.id }})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="announcement-meta">
+                <span class="badge-audience">{{ announcement.get_audience_display }}</span>
+                <span class="badge-status {% if announcement.is_active %}badge-active{% else %}badge-inactive{% endif %}">
+                    {% if announcement.is_active %}Active{% else %}Inactive{% endif %}
+                </span>
+                <small class="text-muted">
+                    <i class="bi bi-person"></i> {{ announcement.created_by.get_full_name }}
+                </small>
+                <small class="text-muted">
+                    <i class="bi bi-calendar"></i> {{ announcement.created_at|date:"M d, Y" }}
+                </small>
+            </div>
+            
+            <div class="announcement-message">
+                {{ announcement.message }}
+            </div>
+            
+            <div class="announcement-footer">
+                <small>Updated: {{ announcement.updated_at|date:"M d, Y H:i" }}</small>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page=1{% if audience_filter %}&audience={{ audience_filter }}{% endif %}{% if active_filter %}&active={{ active_filter }}{% endif %}">First</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if audience_filter %}&audience={{ audience_filter }}{% endif %}{% if active_filter %}&active={{ active_filter }}{% endif %}">Previous</a>
+            </li>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if audience_filter %}&audience={{ audience_filter }}{% endif %}{% if active_filter %}&active={{ active_filter }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if audience_filter %}&audience={{ audience_filter }}{% endif %}{% if active_filter %}&active={{ active_filter }}{% endif %}">Next</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if audience_filter %}&audience={{ audience_filter }}{% endif %}{% if active_filter %}&active={{ active_filter }}{% endif %}">Last</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-megaphone"></i>
+        <h3>No Announcements</h3>
+        <p>Create your first announcement to get started</p>
+        <button class="btn btn-primary mt-3" onclick="openCreateModal()">
+            <i class="bi bi-plus-circle"></i> Create Announcement
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Create/Edit Modal -->
+<div class="modal-overlay" id="announcementModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitle">New Announcement</h2>
+        </div>
+        
+        <form id="announcementForm" method="post">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="title" class="form-label">Title</label>
+                <input type="text" id="title" name="title" class="form-control" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="message" class="form-label">Message</label>
+                <textarea id="message" name="message" class="form-control" required></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="audience" class="form-label">Target Audience</label>
+                <select id="audience" name="audience" class="form-select" required>
+                    {% for value, label in audience_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="modal-actions">
+                <button type="submit" class="btn-submit">
+                    <i class="bi bi-check-circle"></i> Save Announcement
+                </button>
+                <button type="button" class="btn-cancel" onclick="closeModal()">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openCreateModal() {
+        document.getElementById('modalTitle').textContent = 'New Announcement';
+        document.getElementById('announcementForm').action = '{% url "create_announcement" %}';
+        document.getElementById('announcementForm').reset();
+        document.getElementById('announcementModal').classList.add('show');
+    }
+    
+    function openEditModal(announcementId) {
+        alert('Edit modal for announcement #' + announcementId + ' - Coming in Phase 4');
+    }
+    
+    function closeModal() {
+        document.getElementById('announcementModal').classList.remove('show');
+    }
+    
+    function toggleAnnouncement(announcementId) {
+        if (confirm('Toggle announcement status?')) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/accounts/admin/announcements/${announcementId}/toggle/`;
+            form.innerHTML = '{% csrf_token %}';
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+    
+    function deleteAnnouncement(announcementId) {
+        if (confirm('Are you sure you want to delete this announcement?')) {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/accounts/admin/announcements/${announcementId}/delete/`;
+            form.innerHTML = '{% csrf_token %}';
+            document.body.appendChild(form);
+            form.submit();
+        }
+    }
+    
+    // Close modal when clicking outside
+    document.getElementById('announcementModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeModal();
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}Certificates - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-award"></i> Certificates
+            </h1>
+            <p class="text-muted">Your completed courses and certificates</p>
+        </div>
+    </div>
+
+    {% if completed_courses %}
+        <div class="row">
+            {% for enrollment in completed_courses %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="bi bi-award" style="font-size: 3rem; color: var(--primary-color);"></i>
+                            <h5 class="card-title mt-3">{{ enrollment.course.title }}</h5>
+                            <p class="card-text text-muted">Completed on {{ enrollment.completed_at|date:"M d, Y" }}</p>
+                            <button class="btn btn-sm btn-primary">
+                                <i class="bi bi-download"></i> Download Certificate
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> You haven't completed any courses yet.
+            <a href="{% url 'student_my_learning' %}" class="alert-link">View your courses</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

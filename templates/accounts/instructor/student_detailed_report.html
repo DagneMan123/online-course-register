@@ -1,0 +1,535 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }} - EduFlow{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .report-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+    
+    .student-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 2rem;
+        text-transform: uppercase;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .progress-ring {
+        width: 120px;
+        height: 120px;
+        position: relative;
+    }
+    
+    .progress-ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+    }
+    
+    .progress-ring circle {
+        fill: none;
+        stroke-width: 8;
+        stroke-linecap: round;
+    }
+    
+    .progress-ring .bg {
+        stroke: #e9ecef;
+    }
+    
+    .progress-ring .progress {
+        stroke: #28a745;
+        stroke-dasharray: 283;
+        stroke-dashoffset: 283;
+        transition: stroke-dashoffset 1s ease-in-out;
+    }
+    
+    .progress-text {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: #28a745;
+    }
+    
+    .engagement-badge {
+        font-size: 1.1rem;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+    }
+    
+    .timeline-item {
+        border-left: 3px solid #e9ecef;
+        padding-left: 1rem;
+        margin-bottom: 1rem;
+        position: relative;
+    }
+    
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: -6px;
+        top: 0.5rem;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #6c757d;
+    }
+    
+    .timeline-item.completed::before {
+        background: #28a745;
+    }
+    
+    .timeline-item.active::before {
+        background: #007bff;
+    }
+    
+    .quiz-score {
+        display: inline-block;
+        padding: 0.25rem 0.5rem;
+        border-radius: 15px;
+        font-weight: bold;
+        font-size: 0.9rem;
+    }
+    
+    .quiz-score.excellent {
+        background: #d4edda;
+        color: #155724;
+    }
+    
+    .quiz-score.good {
+        background: #d1ecf1;
+        color: #0c5460;
+    }
+    
+    .quiz-score.fair {
+        background: #fff3cd;
+        color: #856404;
+    }
+    
+    .quiz-score.poor {
+        background: #f8d7da;
+        color: #721c24;
+    }
+    
+    .activity-item {
+        background: #f8f9fa;
+        border-left: 4px solid #007bff;
+        padding: 0.75rem;
+        margin-bottom: 0.5rem;
+        border-radius: 0 8px 8px 0;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+    }
+    
+    @media (max-width: 768px) {
+        .student-avatar {
+            width: 60px;
+            height: 60px;
+            font-size: 1.5rem;
+        }
+        
+        .progress-ring {
+            width: 100px;
+            height: 100px;
+        }
+        
+        .progress-text {
+            font-size: 1.2rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="d-flex align-items-center">
+                <div class="student-avatar me-3">
+                    {{ student.first_name|first|default:student.username|first }}
+                </div>
+                <div>
+                    <h1 class="mb-1">{{ student.get_full_name|default:student.username }}</h1>
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-envelope"></i> {{ student.email }}
+                        {% if student.phone_number %}
+                            <span class="ms-3"><i class="bi bi-phone"></i> {{ student.phone_number }}</span>
+                        {% endif %}
+                    </p>
+                    <small class="text-muted">
+                        Student since {{ student.created_at|date:"F Y" }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-primary me-2">
+                <i class="bi bi-arrow-left"></i> Back to Analytics
+            </a>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#messageModal"
+                    onclick="openMessageModal('{{ student.id }}', '{{ student.get_full_name|default:student.username }}', '{{ student.email }}', 'Multiple Courses')">
+                <i class="bi bi-chat-dots"></i> Send Message
+            </button>
+        </div>
+    </div>
+
+    <!-- Overview Stats -->
+    <div class="row mb-4">
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card report-card h-100">
+                <div class="card-body text-center">
+                    <div class="progress-ring mx-auto mb-2">
+                        <svg>
+                            <circle class="bg" cx="60" cy="60" r="45"></circle>
+                            <circle class="progress" cx="60" cy="60" r="45" 
+                                    style="stroke-dashoffset: {{ progress_stroke_offset }}"></circle>
+                        </svg>
+                        <div class="progress-text">{{ average_progress }}%</div>
+                    </div>
+                    <h6 class="text-muted">Overall Progress</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card report-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="bi bi-book-fill text-primary" style="font-size: 3rem;"></i>
+                    </div>
+                    <h3 class="mb-1">{{ total_enrollments }}</h3>
+                    <h6 class="text-muted">Total Courses</h6>
+                    <small class="text-success">{{ completed_courses }} completed</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card report-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <i class="bi bi-clock-fill text-warning" style="font-size: 3rem;"></i>
+                    </div>
+                    <h3 class="mb-1">{{ total_minutes_studied }}</h3>
+                    <h6 class="text-muted">Minutes Studied</h6>
+                    <small class="text-warning">From completed lessons</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6 mb-3">
+            <div class="card report-card h-100">
+                <div class="card-body text-center">
+                    <div class="mb-2">
+                        <span class="engagement-badge bg-{{ engagement_color }} text-white">
+                            {{ engagement_score }}
+                        </span>
+                    </div>
+                    <h6 class="text-muted">Engagement Score</h6>
+                    <small class="text-{{ engagement_color }}">{{ engagement_level }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course Enrollments -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card report-card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-book"></i> Course Enrollments
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Course</th>
+                                    <th>Progress</th>
+                                    <th>Status</th>
+                                    <th>Enrolled</th>
+                                    <th>Last Activity</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for enrollment in student_enrollments %}
+                                    <tr>
+                                        <td>
+                                            <div>
+                                                <strong>{{ enrollment.course.title }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ enrollment.course.category.name|default:"Uncategorized" }}</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div class="progress" style="height: 20px; min-width: 120px;">
+                                                {% if enrollment.progress_percentage > 0 %}
+                                                    <div class="progress-bar 
+                                                        {% if enrollment.progress_percentage == 100 %}bg-success
+                                                        {% elif enrollment.progress_percentage >= 75 %}bg-info
+                                                        {% elif enrollment.progress_percentage >= 50 %}bg-warning
+                                                        {% else %}bg-danger{% endif %}" 
+                                                        style="width: {{ enrollment.progress_percentage }}%">
+                                                        {{ enrollment.progress_percentage }}%
+                                                    </div>
+                                                {% else %}
+                                                    <div class="progress-bar bg-light text-dark" style="width: 100%">
+                                                        0%
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if enrollment.status == 'completed' %}
+                                                <span class="badge bg-success">
+                                                    <i class="bi bi-check-circle"></i> Completed
+                                                </span>
+                                            {% elif enrollment.status == 'active' %}
+                                                <span class="badge bg-info">
+                                                    <i class="bi bi-play-circle"></i> Active
+                                                </span>
+                                            {% elif enrollment.status == 'dropped' %}
+                                                <span class="badge bg-secondary">
+                                                    <i class="bi bi-x-circle"></i> Dropped
+                                                </span>
+                                            {% else %}
+                                                <span class="badge bg-secondary">{{ enrollment.status|title }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <div>
+                                                <strong>{{ enrollment.enrolled_at|date:"M d, Y" }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ enrollment.enrolled_at|timesince }} ago</small>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            {% if enrollment.last_activity %}
+                                                <div>
+                                                    <strong>{{ enrollment.last_activity|date:"M d, Y" }}</strong>
+                                                    <br>
+                                                    <small class="text-muted">{{ enrollment.last_activity|timesince }} ago</small>
+                                                </div>
+                                            {% else %}
+                                                <div>
+                                                    <span class="text-muted">No activity yet</span>
+                                                </div>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detailed Statistics -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card report-card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> Detailed Statistics
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="stats-grid">
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-primary">{{ total_time_spent|floatformat:0 }}</h4>
+                            <small class="text-muted">Minutes Studied</small>
+                        </div>
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-success">{{ completed_courses }}</h4>
+                            <small class="text-muted">Courses Completed</small>
+                        </div>
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-info">{{ active_courses }}</h4>
+                            <small class="text-muted">Active Courses</small>
+                        </div>
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-warning">{{ lesson_completion_rate }}%</h4>
+                            <small class="text-muted">Lesson Completion</small>
+                        </div>
+                        {% if quiz_count > 0 %}
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-secondary">{{ average_quiz_score }}%</h4>
+                            <small class="text-muted">Average Quiz Score</small>
+                        </div>
+                        <div class="text-center p-3 bg-light rounded">
+                            <h4 class="text-dark">{{ quiz_count }}</h4>
+                            <small class="text-muted">Quizzes Taken</small>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Message Student Modal (reuse from analytics page) -->
+<div class="modal fade" id="messageModal" tabindex="-1" aria-labelledby="messageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="messageModalLabel">
+                    <i class="bi bi-chat-dots me-2"></i>
+                    Send Message to Student
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="messageForm" method="post" action="{% url 'send_student_message' %}">
+                    {% csrf_token %}
+                    <input type="hidden" id="studentId" name="student_id">
+                    <input type="hidden" id="courseTitle" name="course_title">
+                    
+                    <!-- Student Info -->
+                    <div class="alert alert-info mb-3">
+                        <div class="d-flex align-items-center">
+                            <div class="student-avatar me-3" id="modalAvatar" style="width: 45px; height: 45px; font-size: 18px;">
+                                <!-- Will be populated by JavaScript -->
+                            </div>
+                            <div>
+                                <strong id="modalStudentName"><!-- Will be populated by JavaScript --></strong>
+                                <br>
+                                <small id="modalStudentEmail" class="text-muted"><!-- Will be populated by JavaScript --></small>
+                                <br>
+                                <small><strong>Course:</strong> <span id="modalCourseTitle"><!-- Will be populated by JavaScript --></span></small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Message Type -->
+                    <div class="mb-3">
+                        <label for="messageType" class="form-label">Message Type</label>
+                        <select class="form-select" id="messageType" name="message_type" required>
+                            <option value="">Select message type...</option>
+                            <option value="encouragement">Encouragement</option>
+                            <option value="progress_check">Progress Check-in</option>
+                            <option value="assignment_reminder">Assignment Reminder</option>
+                            <option value="course_update">Course Update</option>
+                            <option value="general">General Message</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Subject -->
+                    <div class="mb-3">
+                        <label for="messageSubject" class="form-label">Subject</label>
+                        <input type="text" class="form-control" id="messageSubject" name="subject" 
+                               placeholder="Enter message subject..." required>
+                    </div>
+                    
+                    <!-- Message Content -->
+                    <div class="mb-3">
+                        <label for="messageContent" class="form-label">Message</label>
+                        <textarea class="form-control" id="messageContent" name="message" rows="5" 
+                                  placeholder="Type your message here..." required></textarea>
+                        <div class="form-text">You can use basic formatting and the student will receive this via email and in-app notification.</div>
+                    </div>
+                    
+                    <!-- Send Options -->
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="sendEmail" name="send_email" checked>
+                            <label class="form-check-label" for="sendEmail">
+                                Send as Email
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="sendNotification" name="send_notification" checked>
+                            <label class="form-check-label" for="sendNotification">
+                                Send as In-App Notification
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle"></i> Cancel
+                </button>
+                <button type="submit" form="messageForm" class="btn btn-primary">
+                    <i class="bi bi-send"></i> Send Message
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Global variables for modal
+let currentStudentData = {};
+
+// Open message modal with student data
+function openMessageModal(studentId, studentName, studentEmail, courseTitle) {
+    currentStudentData = {
+        id: studentId,
+        name: studentName,
+        email: studentEmail,
+        course: courseTitle
+    };
+    
+    // Populate modal with student data
+    document.getElementById('studentId').value = studentId;
+    document.getElementById('courseTitle').value = courseTitle;
+    document.getElementById('modalStudentName').textContent = studentName;
+    document.getElementById('modalStudentEmail').textContent = studentEmail;
+    document.getElementById('modalCourseTitle').textContent = courseTitle;
+    
+    // Set avatar
+    const avatar = document.getElementById('modalAvatar');
+    avatar.textContent = studentName.charAt(0).toUpperCase();
+    
+    // Clear form
+    document.getElementById('messageForm').reset();
+    document.getElementById('studentId').value = studentId;
+    document.getElementById('courseTitle').value = courseTitle;
+}
+
+// Progress ring animation
+document.addEventListener('DOMContentLoaded', function() {
+    const progressRing = document.querySelector('.progress-ring .progress');
+    if (progressRing) {
+        const progress = {{ average_progress }};
+        const circumference = 283;
+        const offset = circumference - (progress / 100) * circumference;
+        
+        setTimeout(() => {
+            progressRing.style.strokeDashoffset = offset;
+        }, 500);
+    }
+    
+    // Initialize Bootstrap tooltips
+    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+</script>
+{% endblock %}

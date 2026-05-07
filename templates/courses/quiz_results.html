@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+
+{% block title %}Quiz Results - {{ lesson.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <!-- Results Header -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body text-center py-5">
+                    {% if attempt.is_passed %}
+                        <div class="mb-4">
+                            <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
+                        </div>
+                        <h2 class="text-success mb-2">🎉 Congratulations! You Passed!</h2>
+                        <p class="text-muted mb-4">You scored {{ attempt.score }}% and passed the quiz with a {{ quiz.passing_score }}% passing grade.</p>
+                    {% else %}
+                        <div class="mb-4">
+                            <i class="bi bi-x-circle text-danger" style="font-size: 4rem;"></i>
+                        </div>
+                        <h2 class="text-danger mb-2">Quiz Not Passed</h2>
+                        <p class="text-muted mb-4">You scored {{ attempt.score }}%. You need {{ quiz.passing_score }}% or higher to pass and earn your certificate.</p>
+                    {% endif %}
+
+                    <!-- Score Display -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-1">Your Score</p>
+                                    <h3 class="mb-0">{{ attempt.score }}%</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-1">Passing Score</p>
+                                    <h3 class="mb-0">{{ quiz.passing_score }}%</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Score Breakdown (if course completed) -->
+                    {% if enrollment.status == 'completed' %}
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="card {% if accuracy_score >= 70 %}bg-success bg-opacity-10{% else %}bg-danger bg-opacity-10{% endif %} border-0">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-1">Accuracy Score</p>
+                                    <h4 class="mb-0 {% if accuracy_score >= 70 %}text-success{% else %}text-danger{% endif %}">{{ accuracy_score }}%</h4>
+                                    <small class="text-muted">90% weight</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-info bg-opacity-10 border-0">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-1">Engagement Score</p>
+                                    <h4 class="mb-0 text-info">{{ engagement_score }}%</h4>
+                                    <small class="text-muted">10% weight</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card {% if final_score >= 70 %}bg-success bg-opacity-10{% else %}bg-warning bg-opacity-10{% endif %} border-0">
+                                <div class="card-body">
+                                    <p class="text-muted small mb-1">Final Score</p>
+                                    <h4 class="mb-0 {% if final_score >= 70 %}text-success{% else %}text-warning{% endif %}">{{ final_score }}%</h4>
+                                    <small class="text-muted">Weighted</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Action Buttons: Download Certificate (if passed) or Retake Quiz (if failed) -->
+                    <div class="d-flex gap-2 justify-content-center flex-wrap">
+                        {% if attempt.is_passed %}
+                            <!-- PASSED (70% or above): Show Download Certificate button -->
+                            {% if certificate %}
+                                <a href="{% url 'download_certificate' certificate.id %}" class="btn btn-success btn-lg">
+                                    <i class="bi bi-download"></i> Download Certificate
+                                </a>
+                                <a href="{% url 'view_certificate' certificate.id %}" class="btn btn-outline-success">
+                                    <i class="bi bi-eye"></i> View Certificate
+                                </a>
+                            {% elif enrollment.status == 'completed' %}
+                                <div class="alert alert-info">
+                                    <i class="bi bi-info-circle"></i>
+                                    Your certificate will be available once all course requirements are met.
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <!-- FAILED (below 70%): Show Retake Quiz button -->
+                            <a href="{% url 'take_quiz' lesson.id %}" class="btn btn-danger btn-lg">
+                                <i class="bi bi-arrow-clockwise"></i> Retake Quiz
+                            </a>
+                            <div class="w-100 mt-2">
+                                <small class="text-danger">
+                                    <i class="bi bi-exclamation-triangle"></i> 
+                                    You scored {{ attempt.score }}%. You need {{ quiz.passing_score }}% or higher to pass and earn your certificate.
+                                </small>
+                            </div>
+                        {% endif %}
+                        <a href="{% url 'lesson_view' course.slug lesson.id %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Back to Lesson
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Certificate Eligibility Alert -->
+            {% if enrollment.status == 'completed' and not certificate_eligible %}
+                <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-exclamation-circle"></i>
+                    <strong>You did not pass the quiz.</strong>
+                    <br>
+                    Please retake the quiz to earn your certificate.
+                    <br><br>
+                    {% if accuracy_score < 70 %}
+                        <small class="text-muted">
+                            Your accuracy score ({{ accuracy_score }}%) is below the required 70% minimum. 
+                            You need to improve your accuracy to earn a certificate.
+                        </small>
+                    {% endif %}
+                    {% if final_score < 70 %}
+                        <small class="text-muted">
+                            Your final score ({{ final_score }}%) is below the required 70% minimum. 
+                            Please retake the quiz to improve your score.
+                        </small>
+                    {% endif %}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endif %}
+
+            <!-- Certificate Alert (if earned) -->
+            {% if certificate %}
+                <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                    <i class="bi bi-award"></i>
+                    <strong>Congratulations!</strong> You've earned a certificate for completing this course!
+                    <a href="{% url 'view_certificate' certificate.id %}" class="alert-link">View your certificate</a>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endif %}
+
+            <!-- Detailed Results -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-check"></i> Question Review
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% for answer in answers %}
+                        <div class="mb-4 pb-4 border-bottom">
+                            <div class="d-flex align-items-start mb-3">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-2">
+                                        <span class="badge {% if answer.is_correct %}bg-success{% else %}bg-danger{% endif %} me-2">
+                                            Q{{ answer.question.order }}
+                                        </span>
+                                        {{ answer.question.text }}
+                                    </h6>
+                                </div>
+                                <div>
+                                    {% if answer.is_correct %}
+                                        <span class="badge bg-success">
+                                            <i class="bi bi-check-circle"></i> Correct
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-x-circle"></i> Incorrect
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Your Answer -->
+                            <div class="mb-3">
+                                <small class="text-muted">Your Answer:</small>
+                                <div class="alert {% if answer.is_correct %}alert-success{% else %}alert-danger{% endif %} mb-0">
+                                    {% if answer.selected_option %}
+                                        {{ answer.selected_option.text }}
+                                    {% else %}
+                                        <em>Not answered</em>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Correct Answer (if wrong) -->
+                            {% if not answer.is_correct %}
+                                <div class="mb-3">
+                                    <small class="text-muted">Correct Answer:</small>
+                                    <div class="alert alert-success mb-0">
+                                        {% for option in answer.question.options.all %}
+                                            {% if option.is_correct %}
+                                                {{ option.text }}
+                                                {% if option.explanation %}
+                                                    <br>
+                                                    <small class="mt-2 d-block">
+                                                        <strong>Explanation:</strong> {{ option.explanation }}
+                                                    </small>
+                                                {% endif %}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% else %}
+                                <!-- Show explanation for correct answers -->
+                                {% if answer.selected_option.explanation %}
+                                    <div class="mb-3">
+                                        <small class="text-muted">Explanation:</small>
+                                        <div class="alert alert-info mb-0">
+                                            {{ answer.selected_option.explanation }}
+                                        </div>
+                                    </div>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <div class="mt-4">
+                <a href="{% url 'lesson_view' course.slug lesson.id %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> Back to Lesson
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.alert {
+    border-radius: 8px;
+    border: none;
+}
+
+.badge {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.6rem;
+}
+
+.bg-opacity-10 {
+    opacity: 0.1;
+}
+</style>
+{% endblock %}

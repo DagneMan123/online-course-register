@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block title %}Certificate - {{ course.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <!-- Certificate Card -->
+            <div class="card border-0 shadow-lg" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                <div class="card-body p-5 text-center">
+                    <!-- Certificate Header -->
+                    <div class="mb-4">
+                        <i class="bi bi-award" style="font-size: 4rem; opacity: 0.3;"></i>
+                    </div>
+
+                    <!-- Certificate Title -->
+                    <h2 class="mb-4" style="font-weight: 300; letter-spacing: 2px;">
+                        CERTIFICATE OF COMPLETION
+                    </h2>
+
+                    <!-- Divider -->
+                    <div style="height: 2px; background: rgba(255,255,255,0.3); margin: 2rem 0;"></div>
+
+                    <!-- Student Name -->
+                    <p style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 0.5rem;">This is to certify that</p>
+                    <h3 class="mb-4" style="font-weight: 600;">{{ student.get_full_name|default:student.email }}</h3>
+
+                    <!-- Course Info -->
+                    <p style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 0.5rem;">has successfully completed the course</p>
+                    <h4 class="mb-4" style="font-weight: 500;">{{ course.title }}</h4>
+
+                    <!-- Divider -->
+                    <div style="height: 2px; background: rgba(255,255,255,0.3); margin: 2rem 0;"></div>
+
+                    <!-- Certificate Details -->
+                    <div class="row mt-4">
+                        <div class="col-md-6">
+                            <p style="font-size: 0.85rem; opacity: 0.9;">Certificate Number</p>
+                            <p style="font-weight: 600; font-size: 0.95rem;">{{ certificate.certificate_number }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p style="font-size: 0.85rem; opacity: 0.9;">Issued Date</p>
+                            <p style="font-weight: 600; font-size: 0.95rem;">{{ certificate.issued_at|date:"F d, Y" }}</p>
+                        </div>
+                    </div>
+
+                    <!-- Signature Line -->
+                    <div style="margin-top: 3rem; padding-top: 2rem; border-top: 1px solid rgba(255,255,255,0.3);">
+                        <p style="font-size: 0.85rem; opacity: 0.9;">EduFlow Learning Platform</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="mt-4 text-center">
+                <a href="{% url 'student_dashboard' %}" class="btn btn-primary me-2">
+                    <i class="bi bi-house"></i> Back to Dashboard
+                </a>
+                <button onclick="window.print()" class="btn btn-outline-primary me-2">
+                    <i class="bi bi-printer"></i> Print Certificate
+                </button>
+                <a href="{% url 'download_certificate' certificate.id %}" class="btn btn-success">
+                    <i class="bi bi-download"></i> Download Certificate
+                </a>
+            </div>
+
+            <!-- Course Info -->
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">
+                        <i class="bi bi-info-circle"></i> Course Information
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Course</p>
+                            <p class="mb-3">{{ course.title }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Instructor</p>
+                            <p class="mb-3">{{ course.instructor.get_full_name|default:course.instructor.email }}</p>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Total Lessons</p>
+                            <p class="mb-3">{{ course.lessons.count }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="text-muted small mb-1">Completion Date</p>
+                            <p class="mb-3">{{ certificate.issued_at|date:"F d, Y" }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@media print {
+    body {
+        background: white;
+    }
+    
+    .btn, .card-header, .mt-4 {
+        display: none;
+    }
+    
+    .card {
+        box-shadow: none !important;
+        border: none !important;
+    }
+}
+</style>
+{% endblock %}

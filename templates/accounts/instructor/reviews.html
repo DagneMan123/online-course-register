@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+
+{% block title %}Reviews & Feedback - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-star"></i> Reviews & Feedback
+            </h1>
+            <p class="text-muted">Student reviews and feedback on your courses</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-instructor">
+                <i class="bi bi-person"></i> Instructor
+            </span>
+        </div>
+    </div>
+
+    {% if migration_needed %}
+        <!-- Migration Required Message -->
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle"></i> 
+            <strong>Migration Required:</strong> The review system requires a database migration. 
+            Run <code>python manage.py migrate</code> to enable review functionality.
+        </div>
+    {% elif reviews %}
+        <!-- Review Statistics Cards -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="bi bi-chat-dots" style="font-size: 2rem; color: var(--primary-color);"></i>
+                        <h3 class="mt-2">{{ review_stats.total_reviews }}</h3>
+                        <p class="text-muted mb-0">Total Reviews</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="bi bi-star-fill" style="font-size: 2rem; color: var(--warning-color);"></i>
+                        <h3 class="mt-2">
+                            {% if review_stats.average_rating %}
+                                {{ review_stats.average_rating|floatformat:1 }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </h3>
+                        <p class="text-muted mb-0">Average Rating</p>
+                        {% if review_stats.average_rating %}
+                            <div class="text-warning">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= review_stats.average_rating %}
+                                        <i class="bi bi-star-fill"></i>
+                                    {% else %}
+                                        <i class="bi bi-star"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="bi bi-book" style="font-size: 2rem; color: var(--success-color);"></i>
+                        <h3 class="mt-2">{{ courses_with_reviews.count }}</h3>
+                        <p class="text-muted mb-0">Courses Reviewed</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card text-center border-0 shadow-sm">
+                    <div class="card-body">
+                        <i class="bi bi-trophy" style="font-size: 2rem; color: var(--info-color);"></i>
+                        <h3 class="mt-2">
+                            {% if rating_distribution.5 %}{{ rating_distribution.5.count }}{% else %}0{% endif %}
+                        </h3>
+                        <p class="text-muted mb-0">5-Star Reviews</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rating Distribution -->
+        {% if rating_distribution %}
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">
+                            <i class="bi bi-bar-chart"></i> Rating Distribution
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        {% for rating, data in rating_distribution.items %}
+                            <div class="d-flex align-items-center mb-3">
+                                <span class="me-3" style="min-width: 60px;">
+                                    {{ rating }} <i class="bi bi-star-fill text-warning"></i>
+                                </span>
+                                <div class="progress flex-grow-1 me-3" style="height: 8px;">
+                                    <div class="progress-bar bg-warning" role="progressbar" 
+                                         style="width: {{ data.percentage }}%">
+                                    </div>
+                                </div>
+                                <small class="text-muted" style="min-width: 30px;">{{ data.count }}</small>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">
+                            <i class="bi bi-graph-up"></i> Course Performance
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        {% for course in courses_with_reviews|slice:":5" %}
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div>
+                                    <strong>{{ course.title|truncatechars:30 }}</strong>
+                                    <br>
+                                    <small class="text-muted">{{ course.review_count_annotated }} review{{ course.review_count_annotated|pluralize }}</small>
+                                </div>
+                                <div class="text-end">
+                                    {% if course.avg_rating_annotated %}
+                                        <div class="text-warning">
+                                            {% for i in "12345" %}
+                                                {% if forloop.counter <= course.avg_rating_annotated %}
+                                                    <i class="bi bi-star-fill"></i>
+                                                {% else %}
+                                                    <i class="bi bi-star"></i>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        <small class="text-muted">{{ course.avg_rating_annotated|floatformat:1 }}</small>
+                                    {% else %}
+                                        <small class="text-muted">No rating</small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Recent Reviews -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light">
+                <h5 class="mb-0">
+                    <i class="bi bi-chat-dots"></i> Recent Reviews
+                    <span class="badge bg-secondary">{{ reviews.count }}</span>
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for review in reviews %}
+                    <div class="review-item {% if not forloop.last %}border-bottom pb-4 mb-4{% endif %}">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <!-- Student Info -->
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="user-avatar me-3">
+                                        {{ review.student.first_name|first|default:review.student.username|first|upper }}
+                                    </div>
+                                    <div>
+                                        <strong>{{ review.student.get_full_name|default:review.student.username }}</strong>
+                                        {% if review.is_verified %}
+                                            <span class="badge bg-success ms-2">Verified</span>
+                                        {% endif %}
+                                        <br>
+                                        <small class="text-muted">{{ review.created_at|date:"M d, Y" }}</small>
+                                    </div>
+                                </div>
+                                
+                                <!-- Course Info -->
+                                <div class="mb-2">
+                                    <small class="text-muted">
+                                        <i class="bi bi-book"></i> {{ review.course.title }}
+                                    </small>
+                                </div>
+                                
+                                <!-- Rating -->
+                                <div class="mb-2">
+                                    <div class="text-warning" style="font-size: 1.1rem;">
+                                        {% for i in "12345" %}
+                                            {% if forloop.counter <= review.rating %}
+                                                <i class="bi bi-star-fill"></i>
+                                            {% else %}
+                                                <i class="bi bi-star"></i>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                    <small class="text-muted">{{ review.get_rating_display }}</small>
+                                </div>
+                                
+                                <!-- Comment -->
+                                {% if review.comment %}
+                                    <p class="mb-0">{{ review.comment }}</p>
+                                {% else %}
+                                    <p class="mb-0 text-muted fst-italic">No comment provided</p>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4 text-end">
+                                <!-- Enrollment Info -->
+                                <small class="text-muted">
+                                    <i class="bi bi-calendar-check"></i> 
+                                    Completed: {{ review.enrollment.completed_at|date:"M d, Y" }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    {% else %}
+        <!-- No Reviews Yet -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-star text-muted" style="font-size: 4rem;"></i>
+                <h4 class="mt-3 text-muted">No Reviews Yet</h4>
+                <p class="text-muted mb-4">
+                    Once students complete your courses, their reviews will appear here.
+                </p>
+                <div class="row justify-content-center">
+                    <div class="col-md-6">
+                        <div class="alert alert-info">
+                            <i class="bi bi-lightbulb"></i>
+                            <strong>Tip:</strong> Encourage students to leave reviews by providing excellent course content and engaging with them throughout their learning journey.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<style>
+.user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: white;
+    flex-shrink: 0;
+}
+
+.review-item {
+    transition: all 0.2s ease;
+}
+
+.review-item:hover {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    margin: -1rem;
+}
+
+.progress {
+    background-color: #f8f9fa;
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+</style>
+{% endblock %}

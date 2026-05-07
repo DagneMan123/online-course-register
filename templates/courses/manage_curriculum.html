@@ -1,0 +1,729 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Curriculum - {{ course.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <!-- Main Content -->
+        <div class="col-lg-8">
+            <!-- Header -->
+            <div class="mb-4">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div>
+                        <h1 class="mb-1">{{ course.title }}</h1>
+                        <p class="text-muted mb-0">
+                            <i class="bi bi-book"></i> Build your course curriculum
+                        </p>
+                    </div>
+                    <div class="d-flex gap-2">
+                        {% if course.status == 'draft' %}
+                            {% if lessons.count > 0 %}
+                                <form method="post" action="{% url 'submit_course_for_approval' course.id %}" style="display: inline;" onsubmit="return confirm('Submit this course for admin approval? You will not be able to edit it until it is reviewed.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="bi bi-send-check"></i> Submit Course for Approval
+                                    </button>
+                                </form>
+                            {% else %}
+                                <button type="button" class="btn btn-secondary" disabled title="Add at least one lesson before submitting">
+                                    <i class="bi bi-send-check"></i> Submit Course for Approval
+                                </button>
+                            {% endif %}
+                        {% elif course.status == 'pending' %}
+                            <button type="button" class="btn btn-warning" disabled>
+                                <i class="bi bi-clock-history"></i> Under Review
+                            </button>
+                        {% elif course.status == 'rejected' %}
+                            {% if lessons.count > 0 %}
+                                <form method="post" action="{% url 'submit_course_for_approval' course.id %}" style="display: inline;" onsubmit="return confirm('Resubmit this course for admin approval?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="bi bi-send-check"></i> Resubmit for Approval
+                                    </button>
+                                </form>
+                            {% endif %}
+                        {% endif %}
+                        <a href="{% url 'instructor_dashboard' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Back to Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-{% if message.tags == 'success' %}check-circle{% elif message.tags == 'error' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <!-- Add Lesson Form -->
+            <div class="card mb-4 border-0 shadow-sm">
+                <div class="card-header bg-gradient" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                    <h5 class="mb-0">
+                        <i class="bi bi-plus-circle"></i> Add New Lesson
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'manage_curriculum' course.id %}" class="needs-validation" enctype="multipart/form-data" novalidate id="lessonForm">
+                        {% csrf_token %}
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="mb-3">
+                                    <label for="title" class="form-label">
+                                        <strong>Lesson Title</strong>
+                                        <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control" id="title" name="title" 
+                                           placeholder="e.g., Introduction to Python Basics" required maxlength="200">
+                                    <div class="invalid-feedback">
+                                        Please provide a lesson title.
+                                    </div>
+                                    <small class="text-muted">Give your lesson a clear, descriptive title</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="content_type" class="form-label">
+                                        <strong>Content Type</strong>
+                                    </label>
+                                    <select class="form-select" id="content_type" name="content_type" onchange="toggleContentFields()">
+                                        <option value="video" selected>📹 Video</option>
+                                        <option value="text">📝 Text/Book</option>
+                                        <option value="pdf">📄 PDF</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">
+                                <strong>Lesson Description</strong>
+                            </label>
+                            <textarea class="form-control" id="description" name="description" rows="2"
+                                      placeholder="Brief description of what students will learn..."></textarea>
+                            <small class="text-muted">Optional: Help students understand the lesson content</small>
+                        </div>
+
+                        <!-- Video URL Field -->
+                        <div id="videoField" class="mb-3">
+                            <label for="video_url" class="form-label">
+                                <strong>Video URL</strong>
+                                <span class="text-danger">*</span>
+                            </label>
+                            <input type="url" class="form-control" id="video_url" name="video_url" 
+                                   placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/...">
+                            <div class="invalid-feedback">
+                                Please provide a valid video URL.
+                            </div>
+                            <small class="text-success">
+                                <i class="bi bi-check-circle"></i> <strong>Smart URL Conversion:</strong> YouTube watch URLs are automatically converted to embed format
+                            </small>
+                        </div>
+
+                        <!-- Text Content Field (Rich Text Editor) -->
+                        <div id="textField" class="mb-3" style="display: none;">
+                            <label for="text_content" class="form-label">
+                                <strong>Lesson Content</strong>
+                                <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="text_content" name="text_content" rows="8"
+                                      placeholder="Write your lesson content here... Supports Markdown formatting" style="font-family: 'Courier New', monospace;"></textarea>
+                            <div class="invalid-feedback">
+                                Please provide lesson content.
+                            </div>
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle"></i> You can use Markdown formatting (headings, lists, bold, italic, etc.)
+                            </small>
+                        </div>
+
+                        <!-- PDF File Field -->
+                        <div id="pdfField" class="mb-3" style="display: none;">
+                            <label for="pdf_file" class="form-label">
+                                <strong>Upload PDF</strong>
+                                <span class="text-danger">*</span>
+                            </label>
+                            <input type="file" class="form-control" id="pdf_file" name="pdf_file" accept=".pdf">
+                            <div class="invalid-feedback">
+                                Please upload a PDF file.
+                            </div>
+                            <small class="text-muted">
+                                <i class="bi bi-info-circle"></i> Maximum file size: 50MB
+                            </small>
+                        </div>
+
+                        <!-- Duration Field -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="duration_minutes" class="form-label">
+                                        <strong>Duration (minutes)</strong>
+                                    </label>
+                                    <input type="number" class="form-control" id="duration_minutes" name="duration_minutes" 
+                                           min="1" max="999" placeholder="e.g., 15" value="0">
+                                    <div class="invalid-feedback">
+                                        Duration must be a positive number.
+                                    </div>
+                                    <small class="text-muted">Estimated lesson duration (used for total course length)</small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">
+                                        <strong>Lesson Order</strong>
+                                    </label>
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-success text-white">
+                                            <i class="bi bi-list-ol"></i>
+                                        </span>
+                                        <input type="text" class="form-control bg-light" value="{{ next_order }}" disabled>
+                                    </div>
+                                    <small class="text-success">
+                                        <i class="bi bi-check-circle"></i> <strong>Auto-assigned</strong> (next available number)
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-plus-circle"></i> Add Lesson to Curriculum
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Lessons List -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-check"></i> Course Curriculum ({{ lessons.count }} lessons)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if lessons %}
+                        <div class="list-group list-group-flush">
+                            {% for lesson in lessons %}
+                                <div class="list-group-item px-0 py-3 border-bottom">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div class="flex-grow-1">
+                                            <div class="d-flex align-items-center mb-2">
+                                                <span class="badge bg-primary me-2">{{ lesson.order }}</span>
+                                                <h6 class="mb-0">{{ lesson.title }}</h6>
+                                                <span class="badge bg-info ms-2">{{ lesson.get_content_type_display }}</span>
+                                                {% if lesson.quiz %}
+                                                    <span class="badge bg-success ms-2">
+                                                        <i class="bi bi-check-circle"></i> Quiz Attached
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                            {% if lesson.description %}
+                                                <p class="text-muted small mb-2">{{ lesson.description }}</p>
+                                            {% endif %}
+                                            <div class="d-flex gap-3">
+                                                {% if lesson.content_type == 'video' and lesson.video_url %}
+                                                    <small class="text-muted">
+                                                        <i class="bi bi-play-circle"></i> 
+                                                        <a href="{{ lesson.video_url }}" target="_blank" class="text-decoration-none">
+                                                            Watch Video
+                                                        </a>
+                                                    </small>
+                                                {% endif %}
+                                                {% if lesson.duration_minutes %}
+                                                    <small class="text-muted">
+                                                        <i class="bi bi-clock"></i> {{ lesson.duration_minutes }} min
+                                                    </small>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <div class="ms-3">
+                                            {% if lesson.quiz %}
+                                                <div class="btn-group" role="group">
+                                                    <a href="{% url 'view_quiz_questions' lesson.quiz.id %}" class="btn btn-sm btn-success" title="View/Edit quiz">
+                                                        <i class="bi bi-eye"></i> View Quiz
+                                                    </a>
+                                                    {% if lesson.quiz.questions.all|length > 0 %}
+                                                        <a href="{% url 'review_ai_quiz' lesson.quiz.id %}" class="btn btn-sm btn-info" title="Review AI-generated questions">
+                                                            <i class="bi bi-sparkles"></i> Review AI
+                                                        </a>
+                                                    {% endif %}
+                                                </div>
+                                            {% else %}
+                                                <a href="{% url 'create_quiz' lesson.id %}" class="btn btn-sm btn-outline-info" title="Create quiz">
+                                                    <i class="bi bi-question-circle"></i>
+                                                </a>
+                                            {% endif %}
+                                            <a href="{% url 'edit_lesson' lesson.id %}" class="btn btn-sm btn-outline-primary" title="Edit lesson">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <form method="post" action="{% url 'delete_lesson' lesson.id %}" style="display: inline;" onsubmit="return confirm('Delete this lesson?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete lesson">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                            <p class="text-muted mt-3">No lessons added yet. Start building your curriculum above!</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <!-- Course Summary Card -->
+            <div class="card border-0 shadow-sm mb-4 sticky-top" style="top: 80px;">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">
+                        <i class="bi bi-info-circle"></i> Curriculum Summary
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <p class="text-muted small mb-1">Total Lessons</p>
+                        <h4 class="mb-0">{{ lessons.count }}</h4>
+                    </div>
+                    <div class="mb-3">
+                        <p class="text-muted small mb-1">Total Duration</p>
+                        <h4 class="mb-0">{{ total_duration }} <small>min</small></h4>
+                    </div>
+                    <div class="mb-3">
+                        <p class="text-muted small mb-1">Course Status</p>
+                        {% if course.status == 'published' %}
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle"></i> Published
+                            </span>
+                        {% elif course.status == 'pending' %}
+                            <span class="badge bg-warning text-dark">
+                                <i class="bi bi-clock-history"></i> Under Review
+                            </span>
+                        {% elif course.status == 'rejected' %}
+                            <span class="badge bg-danger">
+                                <i class="bi bi-x-circle"></i> Rejected
+                            </span>
+                        {% elif course.status == 'draft' %}
+                            <span class="badge bg-secondary">
+                                <i class="bi bi-file-earmark"></i> Draft
+                            </span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ course.get_status_display }}</span>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Submit for Review Button (Only for Draft/Rejected courses) -->
+                    {% if course.status == 'draft' or course.status == 'rejected' %}
+                    <div class="mb-3">
+                        {% if lessons.count > 0 %}
+                            <form method="post" action="{% url 'submit_course_for_approval' course.id %}" onsubmit="return confirm('Submit this course for admin approval? You will not be able to edit it until it is reviewed.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    <i class="bi bi-send"></i> Submit for Review
+                                </button>
+                            </form>
+                            <small class="text-muted d-block mt-1">
+                                <i class="bi bi-info-circle"></i> Course will be reviewed by admin
+                            </small>
+                        {% else %}
+                            <button type="button" class="btn btn-secondary btn-sm w-100" disabled title="Add at least one lesson before submitting">
+                                <i class="bi bi-send"></i> Submit for Review
+                            </button>
+                            <small class="text-danger d-block mt-1">
+                                <i class="bi bi-exclamation-triangle"></i> Add lessons first
+                            </small>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Rejection Reason Display -->
+                    {% if course.status == 'rejected' and course.rejection_reason %}
+                    <div class="mb-3">
+                        <div class="alert alert-danger alert-sm mb-0" role="alert">
+                            <h6 class="alert-heading mb-1">
+                                <i class="bi bi-exclamation-triangle"></i> Rejection Reason:
+                            </h6>
+                            <small>{{ course.rejection_reason }}</small>
+                        </div>
+                    </div>
+                    {% endif %}
+                    
+                    <hr>
+                    
+                    <!-- AI Quiz Generation Button -->
+                    <div class="mb-3">
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-sparkles"></i> <strong>AI Quiz Generator</strong>
+                        </p>
+                        <div id="aiQuizContainer">
+                            <!-- Quiz Type Selection -->
+                            <div class="mb-2">
+                                <label for="quizTypeSelect" class="form-label small mb-1">Quiz Type</label>
+                                <select id="quizTypeSelect" class="form-select form-select-sm">
+                                    <option value="single">Single Lesson</option>
+                                    <option value="mixed">Mixed Lessons</option>
+                                    <option value="final">Final Exam (All Lessons)</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Single Lesson Selection -->
+                            <div id="singleLessonContainer" class="mb-2">
+                                <label for="lessonSelect" class="form-label small mb-1">Select Lesson</label>
+                                <select id="lessonSelect" class="form-select form-select-sm">
+                                    <option value="">Choose a lesson...</option>
+                                    {% for lesson in lessons %}
+                                        <option value="{{ lesson.id }}" data-content-type="{{ lesson.content_type }}">
+                                            {{ lesson.order }}. {{ lesson.title }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            
+                            <!-- Multiple Lessons Selection (Hidden by default) -->
+                            <div id="multiLessonContainer" class="mb-2" style="display: none;">
+                                <label for="lessonsMultiSelect" class="form-label small mb-1">Select Lessons (Hold Ctrl/Cmd to select multiple)</label>
+                                <select id="lessonsMultiSelect" class="form-select form-select-sm" multiple size="4">
+                                    {% for lesson in lessons %}
+                                        <option value="{{ lesson.id }}" data-content-type="{{ lesson.content_type }}">
+                                            {{ lesson.order }}. {{ lesson.title }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <small class="text-muted d-block mt-1">
+                                    <i class="bi bi-info-circle"></i> Select 2 or more lessons to create a mixed quiz
+                                </small>
+                            </div>
+                            
+                            <!-- Final Exam Info (Hidden by default) -->
+                            <div id="finalExamContainer" class="mb-2" style="display: none;">
+                                <div class="alert alert-info alert-sm mb-0" role="alert">
+                                    <i class="bi bi-info-circle"></i>
+                                    <small>
+                                        <strong>Final Exam:</strong> Will generate questions from all {{ lessons.count }} lessons in this course.
+                                    </small>
+                                </div>
+                            </div>
+                            
+                            <button id="generateQuizBtn" class="btn btn-sm btn-success w-100" disabled>
+                                <i class="bi bi-sparkles"></i> Generate AI Quiz
+                            </button>
+                            <div id="quizLoadingSpinner" class="mt-2" style="display: none;">
+                                <div class="spinner-border spinner-border-sm text-success" role="status">
+                                    <span class="visually-hidden">Generating...</span>
+                                </div>
+                                <small class="text-muted ms-2">AI is analyzing your content...</small>
+                            </div>
+                            <div id="quizMessage" class="mt-2"></div>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'instructor_my_courses' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-eye"></i> View Course
+                        </a>
+                        <a href="{% url 'edit_course' course.id %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-gear"></i> Course Settings
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tips Card -->
+            <div class="card border-0 shadow-sm bg-light">
+                <div class="card-header bg-transparent">
+                    <h6 class="mb-0">
+                        <i class="bi bi-lightbulb"></i> Pro Tips
+                    </h6>
+                </div>
+                <div class="card-body small">
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <i class="bi bi-check-circle text-success"></i>
+                            <strong>Smart URL Conversion:</strong> YouTube watch URLs auto-convert to embed format
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-check-circle text-success"></i>
+                            <strong>Auto-Ordering:</strong> Lessons are numbered automatically
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-check-circle text-success"></i>
+                            <strong>Dynamic Fields:</strong> Form adapts based on content type
+                        </li>
+                        <li class="mb-2">
+                            <i class="bi bi-check-circle text-success"></i>
+                            <strong>Duration Tracking:</strong> Total course length calculated automatically
+                        </li>
+                        <li>
+                            <i class="bi bi-check-circle text-success"></i>
+                            <strong>Form Security:</strong> CSRF protection enabled
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleContentFields() {
+    const contentType = document.getElementById('content_type').value;
+    const videoField = document.getElementById('videoField');
+    const textField = document.getElementById('textField');
+    const pdfField = document.getElementById('pdfField');
+    const videoInput = document.getElementById('video_url');
+    const textInput = document.getElementById('text_content');
+    const pdfInput = document.getElementById('pdf_file');
+    
+    // Hide all fields first
+    videoField.style.display = 'none';
+    textField.style.display = 'none';
+    pdfField.style.display = 'none';
+    
+    // Clear all inputs
+    videoInput.value = '';
+    textInput.value = '';
+    pdfInput.value = '';
+    
+    // Remove required attribute from all
+    videoInput.required = false;
+    textInput.required = false;
+    pdfInput.required = false;
+    
+    // Show and set required based on content type
+    if (contentType === 'video') {
+        videoField.style.display = 'block';
+        videoInput.required = true;
+    } else if (contentType === 'text') {
+        textField.style.display = 'block';
+        textInput.required = true;
+    } else if (contentType === 'pdf') {
+        pdfField.style.display = 'block';
+        pdfInput.required = true;
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    toggleContentFields();
+    
+    // Add event listener to content type dropdown
+    document.getElementById('content_type').addEventListener('change', toggleContentFields);
+    
+    // Form validation
+    const form = document.getElementById('lessonForm');
+    
+    form.addEventListener('submit', function(event) {
+        const contentType = document.getElementById('content_type').value;
+        const title = document.getElementById('title').value.trim();
+        const durationInput = document.getElementById('duration_minutes');
+        const duration = parseInt(durationInput.value);
+        
+        let isValid = true;
+        let errorMessage = '';
+        
+        // Validate title
+        if (!title) {
+            isValid = false;
+            errorMessage = 'Lesson title is required.';
+            document.getElementById('title').classList.add('is-invalid');
+        } else {
+            document.getElementById('title').classList.remove('is-invalid');
+        }
+        
+        // Validate duration is positive
+        if (duration < 0) {
+            isValid = false;
+            errorMessage = 'Duration must be a positive number.';
+            durationInput.classList.add('is-invalid');
+        } else {
+            durationInput.classList.remove('is-invalid');
+        }
+        
+        // Validate content based on type
+        if (contentType === 'video') {
+            const videoUrl = document.getElementById('video_url').value.trim();
+            if (!videoUrl) {
+                isValid = false;
+                errorMessage = 'Video URL is required for video lessons.';
+                document.getElementById('video_url').classList.add('is-invalid');
+            } else if (!videoUrl.startsWith('http://') && !videoUrl.startsWith('https://')) {
+                isValid = false;
+                errorMessage = 'Please enter a valid URL starting with http:// or https://';
+                document.getElementById('video_url').classList.add('is-invalid');
+            } else {
+                document.getElementById('video_url').classList.remove('is-invalid');
+            }
+        } else if (contentType === 'text') {
+            const textContent = document.getElementById('text_content').value.trim();
+            if (!textContent) {
+                isValid = false;
+                errorMessage = 'Lesson content is required for text lessons.';
+                document.getElementById('text_content').classList.add('is-invalid');
+            } else {
+                document.getElementById('text_content').classList.remove('is-invalid');
+            }
+        } else if (contentType === 'pdf') {
+            const pdfFile = document.getElementById('pdf_file').files[0];
+            if (!pdfFile) {
+                isValid = false;
+                errorMessage = 'PDF file is required for PDF lessons.';
+                document.getElementById('pdf_file').classList.add('is-invalid');
+            } else if (pdfFile.size > 50 * 1024 * 1024) {
+                isValid = false;
+                errorMessage = 'PDF file size must be less than 50MB.';
+                document.getElementById('pdf_file').classList.add('is-invalid');
+            } else {
+                document.getElementById('pdf_file').classList.remove('is-invalid');
+            }
+        }
+        
+        if (!isValid) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // Show error message
+            if (errorMessage) {
+                alert(errorMessage);
+            }
+        }
+        
+        form.classList.add('was-validated');
+    });
+    
+    // Real-time URL validation for video field
+    document.getElementById('video_url').addEventListener('input', function() {
+        const url = this.value.trim();
+        if (url && (url.includes('youtube.com/watch') || url.includes('youtu.be/'))) {
+            this.classList.add('is-valid');
+            this.classList.remove('is-invalid');
+        } else if (url && url.startsWith('http')) {
+            this.classList.remove('is-invalid');
+        }
+    });
+    
+    // AI Quiz Generation Logic
+    const lessonSelect = document.getElementById('lessonSelect');
+    const generateQuizBtn = document.getElementById('generateQuizBtn');
+    const quizLoadingSpinner = document.getElementById('quizLoadingSpinner');
+    const quizMessage = document.getElementById('quizMessage');
+    
+    // Enable button when lesson is selected
+    lessonSelect.addEventListener('change', function() {
+        generateQuizBtn.disabled = !this.value;
+    });
+    
+    // Generate AI Quiz
+    generateQuizBtn.addEventListener('click', async function() {
+        const lessonId = lessonSelect.value;
+        
+        if (!lessonId) {
+            showQuizMessage('Please select a lesson first', 'warning');
+            return;
+        }
+        
+        // Show loading spinner
+        generateQuizBtn.disabled = true;
+        quizLoadingSpinner.style.display = 'block';
+        quizMessage.innerHTML = '';
+        
+        try {
+            const response = await fetch(`/courses/lesson/${lessonId}/quiz/generate-ai-api/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showQuizMessage(data.message, 'success');
+                
+                // Redirect to quiz view after 1.5 seconds
+                setTimeout(() => {
+                    window.location.href = `/courses/quiz/${data.quiz_id}/view/`;
+                }, 1500);
+            } else {
+                showQuizMessage(data.error || 'Failed to generate quiz', 'danger');
+            }
+        } catch (error) {
+            showQuizMessage('Error: ' + error.message, 'danger');
+        } finally {
+            quizLoadingSpinner.style.display = 'none';
+            generateQuizBtn.disabled = false;
+            lessonSelect.value = '';
+        }
+    });
+    
+    // Helper function to show messages
+    function showQuizMessage(message, type) {
+        quizMessage.innerHTML = `
+            <div class="alert alert-${type} alert-dismissible fade show mb-0" role="alert">
+                <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        `;
+    }
+    
+    // Helper function to get CSRF token
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+});
+</script>
+
+<style>
+.bg-gradient {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.list-group-item {
+    transition: background-color 0.2s;
+}
+
+.list-group-item:hover {
+    background-color: #f8f9fa;
+}
+
+.btn-sm {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.875rem;
+}
+</style>
+{% endblock %}

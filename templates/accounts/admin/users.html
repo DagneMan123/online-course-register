@@ -1,0 +1,481 @@
+{% extends 'base.html' %}
+
+{% block title %}User Management - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-people"></i> User Management
+            </h1>
+            <p class="text-muted">Manage all users on the platform</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge bg-info">
+                <i class="bi bi-people-fill"></i> {{ filtered_count }} 
+                {% if role_filter == 'all' %}
+                    Total Users
+                {% elif role_filter == 'instructors' %}
+                    Instructors
+                {% elif role_filter == 'students' %}
+                    Students
+                {% endif %}
+                {% if search_query %}(filtered){% endif %}
+            </span>
+        </div>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <form method="get" id="searchForm">
+                <div class="input-group">
+                    <span class="input-group-text">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" 
+                           class="form-control" 
+                           id="searchInput"
+                           name="search"
+                           placeholder="Search by name or email..." 
+                           value="{{ search_query }}"
+                           autocomplete="off">
+                    <input type="hidden" name="role" value="{{ role_filter }}">
+                    <button class="btn btn-outline-secondary" type="button" id="clearSearch">
+                        <i class="bi bi-x-circle"></i>
+                    </button>
+                </div>
+                <small class="text-muted">Press Enter to search or results will update automatically</small>
+            </form>
+        </div>
+    </div>
+
+    <!-- Role Filter Tabs -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <ul class="nav nav-tabs" id="roleFilterTabs">
+                <li class="nav-item">
+                    <a class="nav-link {% if role_filter == 'all' %}active{% endif %}" 
+                       href="?role=all{% if search_query %}&search={{ search_query }}{% endif %}">
+                        <i class="bi bi-people"></i> All Users
+                        <span class="badge bg-secondary ms-1">{{ total_users }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if role_filter == 'instructors' %}active{% endif %}" 
+                       href="?role=instructors{% if search_query %}&search={{ search_query }}{% endif %}">
+                        <i class="bi bi-person-workspace"></i> Instructors
+                        <span class="badge bg-info ms-1">{{ instructor_count }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {% if role_filter == 'students' %}active{% endif %}" 
+                       href="?role=students{% if search_query %}&search={{ search_query }}{% endif %}">
+                        <i class="bi bi-mortarboard"></i> Students
+                        <span class="badge bg-primary ms-1">{{ student_count }}</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="usersTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">
+                                <i class="bi bi-person"></i> Name
+                            </th>
+                            <th>
+                                <i class="bi bi-envelope"></i> Email
+                            </th>
+                            <th>
+                                <i class="bi bi-shield"></i> Role
+                            </th>
+                            <th>
+                                <i class="bi bi-activity"></i> Status
+                            </th>
+                            <th>
+                                <i class="bi bi-calendar"></i> Joined
+                            </th>
+                            <th class="text-center">
+                                <i class="bi bi-gear"></i> Actions
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                            <tr class="user-row">
+                                <td class="ps-3">
+                                    <div class="d-flex align-items-center">
+                                        {% if user.profile_picture %}
+                                            <img src="{{ user.profile_picture.url }}" 
+                                                 alt="Profile" 
+                                                 class="rounded-circle me-2" 
+                                                 style="width: 32px; height: 32px; object-fit: cover;">
+                                        {% else %}
+                                            <div class="bg-secondary rounded-circle me-2 d-flex align-items-center justify-content-center" 
+                                                 style="width: 32px; height: 32px;">
+                                                <i class="bi bi-person text-white"></i>
+                                            </div>
+                                        {% endif %}
+                                        <div>
+                                            <strong>{{ user.get_full_name|default:user.username }}</strong>
+                                            {% if not user.get_full_name %}
+                                                <br><small class="text-muted">@{{ user.username }}</small>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="text-break">{{ user.email }}</span>
+                                </td>
+                                <td>
+                                    {% if user.role == 'instructor' %}
+                                        <span class="badge bg-info">
+                                            <i class="bi bi-person-workspace"></i> Instructor
+                                        </span>
+                                        {% if user.verification_status == 'verified' %}
+                                            <span class="badge bg-success ms-1">
+                                                <i class="bi bi-shield-check"></i> Verified
+                                            </span>
+                                        {% elif user.verification_status == 'action_required' %}
+                                            <span class="badge bg-warning ms-1">
+                                                <i class="bi bi-shield-exclamation"></i> Action Required
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-secondary ms-1">
+                                                <i class="bi bi-shield"></i> Pending
+                                            </span>
+                                        {% endif %}
+                                    {% elif user.role == 'student' %}
+                                        <span class="badge bg-primary">
+                                            <i class="bi bi-mortarboard"></i> Student
+                                        </span>
+                                    {% elif user.role == 'admin' %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-shield-fill"></i> Admin
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ user.get_role_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success" style="background-color: #28a745 !important;">
+                                            <i class="bi bi-check-circle"></i> Active
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-x-circle"></i> Blocked
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="text-muted">{{ user.created_at|date:"M d, Y" }}</span>
+                                    <br><small class="text-muted">{{ user.created_at|timesince }} ago</small>
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group" role="group">
+                                        <!-- Edit Button -->
+                                        <a href="{% url 'edit_user' user.id %}" 
+                                           class="btn btn-sm btn-outline-primary" 
+                                           title="Edit User">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        
+                                        <!-- Block/Unblock Button -->
+                                        {% if user != request.user and not user.is_admin_user %}
+                                            <form method="post" 
+                                                  action="{% url 'toggle_user_status' user.id %}" 
+                                                  style="display: inline;"
+                                                  onsubmit="return confirm('Are you sure you want to {% if user.is_active %}block{% else %}unblock{% endif %} this user?');">
+                                                {% csrf_token %}
+                                                <button type="submit" 
+                                                        class="btn btn-sm {% if user.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}" 
+                                                        title="{% if user.is_active %}Block User{% else %}Unblock User{% endif %}">
+                                                    {% if user.is_active %}
+                                                        <i class="bi bi-lock"></i>
+                                                    {% else %}
+                                                        <i class="bi bi-unlock"></i>
+                                                    {% endif %}
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <button class="btn btn-sm btn-outline-secondary" 
+                                                    disabled 
+                                                    title="Cannot block admin users">
+                                                <i class="bi bi-shield-lock"></i>
+                                            </button>
+                                        {% endif %}
+                                        
+                                        <!-- Delete Button -->
+                                        {% if user != request.user and not user.is_admin_user %}
+                                            <form method="post" 
+                                                  action="{% url 'delete_user' user.id %}" 
+                                                  style="display: inline;"
+                                                  class="delete-user-form"
+                                                  data-user-name="{{ user.get_full_name|default:user.username }}"
+                                                  data-user-email="{{ user.email }}">
+                                                {% csrf_token %}
+                                                <button type="submit" 
+                                                        class="btn btn-sm btn-outline-danger" 
+                                                        title="Delete User">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <button class="btn btn-sm btn-outline-secondary" 
+                                                    disabled 
+                                                    title="Cannot delete admin users">
+                                                <i class="bi bi-shield-x"></i>
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr id="noResultsRow">
+                                <td colspan="6" class="text-center py-5">
+                                    <div class="text-muted">
+                                        <i class="bi bi-search" style="font-size: 3rem; opacity: 0.3;"></i>
+                                        <h5 class="mt-3">No users found</h5>
+                                        {% if search_query %}
+                                            <p>No users match your search for "<strong>{{ search_query }}</strong>"</p>
+                                            <a href="?role={{ role_filter }}" class="btn btn-outline-primary btn-sm">
+                                                <i class="bi bi-arrow-clockwise"></i> Clear Search
+                                            </a>
+                                        {% else %}
+                                            <p>No users are registered on the platform yet.</p>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if users.has_other_pages %}
+    <div class="row mt-4">
+        <div class="col-12">
+            <nav aria-label="User pagination">
+                <ul class="pagination justify-content-center">
+                    <!-- Previous Page -->
+                    {% if users.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ users.previous_page_number }}{% for key, value in query_params.items %}&{{ key }}={{ value }}{% endfor %}" aria-label="Previous">
+                                <span aria-hidden="true">
+                                    <i class="bi bi-chevron-left"></i> Previous
+                                </span>
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">
+                                <i class="bi bi-chevron-left"></i> Previous
+                            </span>
+                        </li>
+                    {% endif %}
+
+                    <!-- Page Numbers -->
+                    {% for num in users.paginator.page_range %}
+                        {% if users.number == num %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ num }}</span>
+                            </li>
+                        {% elif num > users.number|add:'-3' and num < users.number|add:'3' %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ num }}{% for key, value in query_params.items %}&{{ key }}={{ value }}{% endfor %}">{{ num }}</a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+
+                    <!-- Next Page -->
+                    {% if users.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ users.next_page_number }}{% for key, value in query_params.items %}&{{ key }}={{ value }}{% endfor %}" aria-label="Next">
+                                <span aria-hidden="true">
+                                    Next <i class="bi bi-chevron-right"></i>
+                                </span>
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">
+                                Next <i class="bi bi-chevron-right"></i>
+                            </span>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Results Summary -->
+    {% if users %}
+    <div class="row mt-3">
+        <div class="col-12">
+            <small class="text-muted">
+                Showing {{ users.start_index }}-{{ users.end_index }} of {{ filtered_count }} 
+                {% if role_filter == 'all' %}
+                    users
+                {% elif role_filter == 'instructors' %}
+                    instructors
+                {% elif role_filter == 'students' %}
+                    students
+                {% endif %}
+                {% if search_query %}
+                    matching "{{ search_query }}"
+                {% endif %}
+                (Page {{ users.number }} of {{ users.paginator.num_pages }})
+            </small>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- JavaScript for Search and Delete Confirmation -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    const clearButton = document.getElementById('clearSearch');
+    const searchForm = document.getElementById('searchForm');
+    
+    let searchTimeout;
+    
+    // Auto-submit search form with debouncing
+    function performSearch() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(function() {
+            if (searchInput.value.trim() !== '{{ search_query }}') {
+                searchForm.submit();
+            }
+        }, 800); // 800ms delay for server-side search
+    }
+    
+    // Search input event listener
+    searchInput.addEventListener('input', performSearch);
+    
+    // Clear search button
+    clearButton.addEventListener('click', function() {
+        searchInput.value = '';
+        searchForm.submit();
+    });
+    
+    // Handle delete user forms
+    const deleteForms = document.querySelectorAll('.delete-user-form');
+    deleteForms.forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const userName = form.dataset.userName;
+            const userEmail = form.dataset.userEmail;
+            
+            // First confirmation
+            const confirmed = confirm(
+                `⚠️ DANGER: This will permanently delete the user account and all associated data. This action cannot be undone!\n\n` +
+                `User: ${userName}\n` +
+                `Email: ${userEmail}\n\n` +
+                `Are you absolutely sure you want to delete this user?`
+            );
+            
+            if (confirmed) {
+                // Second confirmation with typing requirement
+                const typeConfirm = prompt(
+                    `To confirm deletion, please type "DELETE" (in capital letters):`
+                );
+                
+                if (typeConfirm === 'DELETE') {
+                    // Submit the form
+                    form.submit();
+                } else {
+                    alert('Deletion cancelled. You must type "DELETE" exactly to confirm.');
+                }
+            }
+        });
+    });
+});
+</script>
+
+<style>
+/* Enhanced status badge styling */
+.badge.bg-success {
+    background-color: #28a745 !important;
+    color: white !important;
+    font-weight: 600 !important;
+}
+
+/* Hover effects for action buttons */
+.btn-group .btn {
+    transition: all 0.2s ease;
+}
+
+.btn-group .btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Search input styling */
+#searchInput:focus {
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+/* Tab styling */
+.nav-tabs .nav-link {
+    color: #6c757d;
+    border: 1px solid transparent;
+}
+
+.nav-tabs .nav-link.active {
+    color: #007bff;
+    background-color: #fff;
+    border-color: #dee2e6 #dee2e6 #fff;
+}
+
+.nav-tabs .nav-link:hover {
+    border-color: #e9ecef #e9ecef #dee2e6;
+}
+
+/* Table row hover effect */
+.table-hover tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.05);
+}
+
+/* Profile picture styling */
+.rounded-circle {
+    border: 2px solid #e9ecef;
+}
+
+/* Pagination styling */
+.pagination .page-link {
+    color: #007bff;
+    border: 1px solid #dee2e6;
+}
+
+.pagination .page-item.active .page-link {
+    background-color: #007bff;
+    border-color: #007bff;
+}
+
+.pagination .page-link:hover {
+    color: #0056b3;
+    background-color: #e9ecef;
+    border-color: #dee2e6;
+}
+
+/* No results styling */
+#noResultsRow i {
+    color: #6c757d;
+}
+</style>
+{% endblock %}

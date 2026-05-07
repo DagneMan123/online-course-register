@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+
+{% block title %}Add Lesson - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h4 class="mb-0">
+                        <i class="bi bi-plus-circle"></i> Add Lesson to {{ course.title }}
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" id="generate_quiz_flag" name="generate_quiz" value="false">
+                        
+                        <div class="mb-3">
+                            <label for="title" class="form-label">Lesson Title *</label>
+                            <input type="text" class="form-control" id="title" name="title" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Lesson Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="content_type" class="form-label">Content Type *</label>
+                                <select class="form-select" id="content_type" name="content_type" onchange="updateContentFields()" required>
+                                    <option value="text">Text/Markdown</option>
+                                    <option value="video">Video</option>
+                                    <option value="pdf">PDF</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="order" class="form-label">Lesson Order</label>
+                                <input type="number" class="form-control" id="order" name="order" value="{{ next_order }}" min="1">
+                            </div>
+                        </div>
+
+                        <!-- Text Content -->
+                        <div id="textContent" class="mb-3">
+                            <label for="text_content" class="form-label">Lesson Content (Markdown)</label>
+                            <textarea class="form-control" id="text_content" name="text_content" rows="6" placeholder="Write your lesson content here..."></textarea>
+                            <small class="text-muted">Supports Markdown formatting</small>
+                        </div>
+
+                        <!-- Video Content -->
+                        <div id="videoContent" class="mb-3" style="display: none;">
+                            <label class="form-label">Video Source</label>
+                            
+                            <!-- Video Upload Option -->
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="video_source" id="videoUpload" value="upload" checked onchange="toggleVideoSource()">
+                                    <label class="form-check-label" for="videoUpload">
+                                        <strong>Upload Video File</strong> (Recommended)
+                                    </label>
+                                </div>
+                                <div id="uploadVideoSection" class="mt-2 ms-4">
+                                    <input type="file" class="form-control" id="video_file" name="video_file" accept="video/mp4,video/webm,video/ogg">
+                                    <small class="text-muted">Supported formats: MP4, WebM, OGG | Max 500MB</small>
+                                </div>
+                            </div>
+                            
+                            <!-- YouTube URL Option -->
+                            <div class="mb-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="video_source" id="videoUrl" value="url" onchange="toggleVideoSource()">
+                                    <label class="form-check-label" for="videoUrl">
+                                        <strong>YouTube/Vimeo URL</strong> (Legacy)
+                                    </label>
+                                </div>
+                                <div id="urlVideoSection" class="mt-2 ms-4" style="display: none;">
+                                    <input type="url" class="form-control" id="video_url" name="video_url" placeholder="Paste your YouTube video URL directly">
+                                    <small class="text-muted">
+                                        <i class="bi bi-info-circle"></i> Paste the URL exactly as it appears in your browser
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PDF Content -->
+                        <div id="pdfContent" class="mb-3" style="display: none;">
+                            <label for="pdf_file" class="form-label">PDF File</label>
+                            <input type="file" class="form-control" id="pdf_file" name="pdf_file" accept=".pdf">
+                            <small class="text-muted">Max 50MB</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="duration_minutes" class="form-label">Duration (minutes)</label>
+                            <input type="number" class="form-control" id="duration_minutes" name="duration_minutes" min="0" value="0">
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle"></i> Add Lesson
+                            </button>
+                            <button type="button" class="btn btn-success" id="generateQuizBtn" style="display: none;">
+                                <i class="bi bi-sparkles"></i> Generate Quiz with AI
+                            </button>
+                            <a href="{% url 'edit_course' course.id %}" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleVideoSource() {
+    const uploadRadio = document.getElementById('videoUpload');
+    const uploadSection = document.getElementById('uploadVideoSection');
+    const urlSection = document.getElementById('urlVideoSection');
+    
+    if (uploadRadio.checked) {
+        uploadSection.style.display = 'block';
+        urlSection.style.display = 'none';
+        document.getElementById('video_url').value = '';
+    } else {
+        uploadSection.style.display = 'none';
+        urlSection.style.display = 'block';
+        document.getElementById('video_file').value = '';
+    }
+}
+
+function updateContentFields() {
+    const contentType = document.getElementById('content_type').value;
+    document.getElementById('textContent').style.display = contentType === 'text' ? 'block' : 'none';
+    document.getElementById('videoContent').style.display = contentType === 'video' ? 'block' : 'none';
+    document.getElementById('pdfContent').style.display = contentType === 'pdf' ? 'block' : 'none';
+    
+    // Show AI quiz button only if content is provided
+    const hasContent = document.getElementById('text_content').value.trim() || 
+                       document.getElementById('video_url').value.trim() || 
+                       document.getElementById('video_file').files.length > 0 ||
+                       document.getElementById('pdf_file').files.length > 0;
+    document.getElementById('generateQuizBtn').style.display = hasContent ? 'block' : 'none';
+}
+
+// Show AI button when content is added
+document.addEventListener('DOMContentLoaded', function() {
+    const textContent = document.getElementById('text_content');
+    const videoUrl = document.getElementById('video_url');
+    const videoFile = document.getElementById('video_file');
+    const pdfFile = document.getElementById('pdf_file');
+    
+    if (textContent) {
+        textContent.addEventListener('input', updateContentFields);
+    }
+    if (videoUrl) {
+        videoUrl.addEventListener('input', updateContentFields);
+    }
+    if (videoFile) {
+        videoFile.addEventListener('change', updateContentFields);
+    }
+    if (pdfFile) {
+        pdfFile.addEventListener('change', updateContentFields);
+    }
+    
+    // Handle AI quiz generation
+    const generateBtn = document.getElementById('generateQuizBtn');
+    if (generateBtn) {
+        generateBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            // Set flag to generate quiz
+            document.getElementById('generate_quiz_flag').value = 'true';
+            
+            // Submit the form
+            document.querySelector('form').submit();
+        });
+    }
+});
+</script>
+{% endblock %}

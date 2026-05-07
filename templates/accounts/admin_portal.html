@@ -1,0 +1,1211 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Portal - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-shield-lock"></i> Admin Portal
+            </h1>
+            <p class="text-muted">Platform governance and system insights</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-admin">
+                <i class="bi bi-person"></i> Administrator
+            </span>
+        </div>
+    </div>
+
+    <!-- Pending Instructor Approvals Alert -->
+    {% if pending_instructors %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-start">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-exclamation-triangle-fill" style="font-size: 2rem; color: #856404;"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h5 class="alert-heading mb-2">
+                            <i class="bi bi-hourglass-split"></i> Instructor Approvals Needed
+                        </h5>
+                        <p class="mb-2">
+                            <strong>{{ pending_instructors|length }} instructor{{ pending_instructors|length|pluralize }} awaiting verification.</strong>
+                            These instructors cannot create courses until approved.
+                        </p>
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'admin_verifications' %}" class="btn btn-warning">
+                                <i class="bi bi-shield-check"></i> Review Applications ({{ pending_instructors|length }})
+                            </a>
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="alert">
+                                <i class="bi bi-x-circle"></i> Dismiss
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Action Required Instructors Alert -->
+    {% if action_required_instructors %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-start">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-info-circle-fill" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h6 class="alert-heading mb-2">
+                            <i class="bi bi-arrow-clockwise"></i> Instructors Updating Profiles
+                        </h6>
+                        <p class="mb-2">
+                            {{ action_required_instructors|length }} instructor{{ action_required_instructors|length|pluralize }} 
+                            {{ action_required_instructors|length|pluralize:"is,are" }} updating their profiles based on your feedback.
+                        </p>
+                        <small class="text-muted">They will automatically return to pending status when updates are complete.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Platform Insights Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-people" style="font-size: 2rem; color: var(--primary-color);"></i>
+                    <h3 class="mt-2">{{ total_users }}</h3>
+                    <p class="text-muted mb-0">Total Users</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-person-check" style="font-size: 2rem; color: var(--secondary-color);"></i>
+                    <h3 class="mt-2">{{ total_students }}</h3>
+                    <p class="text-muted mb-0">Students</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-pencil-square" style="font-size: 2rem; color: var(--warning-color);"></i>
+                    <h3 class="mt-2">{{ total_instructors }}</h3>
+                    <p class="text-muted mb-0">Instructors</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-book" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">{{ total_courses }}</h3>
+                    <p class="text-muted mb-0">Total Courses</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-graph-up" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">{{ total_enrollments }}</h3>
+                    <p class="text-muted mb-0">Total Enrollments</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <a href="{% url 'admin_verifications' %}" class="text-decoration-none">
+                <div class="card text-center h-100" style="cursor: pointer; transition: all 0.3s ease;">
+                    <div class="card-body">
+                        <i class="bi bi-exclamation-triangle" style="font-size: 2rem; color: var(--danger-color);"></i>
+                        <h3 class="mt-2">{{ unverified_instructors_count }}</h3>
+                        <p class="text-muted mb-0">Pending Verification</p>
+                        <small class="text-muted">Click to review</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-tag" style="font-size: 2rem; color: #8b5cf6;"></i>
+                    <h3 class="mt-2">{{ categories.count }}</h3>
+                    <p class="text-muted mb-0">Categories</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Platform-Wide Financials Cards -->
+    <div class="row mb-4">
+        <div class="col-md-6 mb-3">
+            <a href="{% url 'admin_payout_requests' %}" class="text-decoration-none">
+                <div class="card text-center border-success h-100" style="cursor: pointer; transition: all 0.3s ease;">
+                    <div class="card-body">
+                        <i class="bi bi-cash-coin" style="font-size: 2rem; color: var(--success-color);"></i>
+                        <h3 class="mt-2">${{ total_platform_revenue|floatformat:2 }}</h3>
+                        <p class="text-muted mb-0">Global Revenue</p>
+                        <small class="text-muted">Total collected from all students</small>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-6 mb-3">
+            <div class="card text-center border-info h-100">
+                <div class="card-body">
+                    <i class="bi bi-award" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">{{ total_certificates_issued }}</h3>
+                    <p class="text-muted mb-0">Total Certificates Issued</p>
+                    <small class="text-muted">Students who graduated</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section: Monthly Enrollments and Course Distribution (Expanded) -->
+    <div class="row mb-4">
+        <div class="col-lg-6 mb-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> Monthly Enrollments Trend
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="enrollmentsChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pie-chart"></i> Course Distribution by Category
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="categoryChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Instructor Approvals Quick Section -->
+    {% if pending_instructors %}
+    <div class="card mb-4 border-warning">
+        <div class="card-header bg-warning bg-opacity-10">
+            <h5 class="mb-0">
+                <i class="bi bi-hourglass-split"></i> Pending Instructor Approvals ({{ pending_instructors.count }})
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for instructor in pending_instructors %}
+                    <div class="col-md-6 mb-3">
+                        <div class="d-flex align-items-center justify-content-between p-3 border rounded" style="background-color: #fef3c7;">
+                            <div class="d-flex align-items-center">
+                                {% if instructor.profile_picture %}
+                                    <img src="{{ instructor.profile_picture.url }}" 
+                                         alt="Profile" 
+                                         class="rounded-circle me-3" 
+                                         style="width: 40px; height: 40px; object-fit: cover;">
+                                {% else %}
+                                    <div class="bg-secondary rounded-circle me-3 d-flex align-items-center justify-content-center" 
+                                         style="width: 40px; height: 40px;">
+                                        <i class="bi bi-person text-white"></i>
+                                    </div>
+                                {% endif %}
+                                <div>
+                                    <strong>{{ instructor.get_full_name|default:instructor.username }}</strong>
+                                    <br>
+                                    <small class="text-muted">{{ instructor.email }}</small>
+                                </div>
+                            </div>
+                            <form method="post" 
+                                  action="{% url 'verify_instructor' instructor.id %}" 
+                                  style="display: inline;">
+                                {% csrf_token %}
+                                <button type="submit" 
+                                        class="btn btn-sm btn-success" 
+                                        title="Approve Instructor">
+                                    <i class="bi bi-check-circle"></i> Approve
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Tabs for different sections -->
+    <ul class="nav nav-tabs mb-4" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="instructors-tab" data-bs-toggle="tab" data-bs-target="#instructors" type="button" role="tab">
+                <i class="bi bi-people"></i> Instructors
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="courses-tab" data-bs-toggle="tab" data-bs-target="#courses" type="button" role="tab">
+                <i class="bi bi-book"></i> Popular Courses
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="categories-tab" data-bs-toggle="tab" data-bs-target="#categories" type="button" role="tab">
+                <i class="bi bi-tag"></i> Categories
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="enrollments-tab" data-bs-toggle="tab" data-bs-target="#enrollments" type="button" role="tab">
+                <i class="bi bi-graph-up"></i> Recent Enrollments
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="sales-tab" data-bs-toggle="tab" data-bs-target="#sales" type="button" role="tab">
+                <i class="bi bi-cart-check"></i> Sales
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="payouts-tab" data-bs-toggle="tab" data-bs-target="#payouts" type="button" role="tab">
+                <i class="bi bi-cash-coin"></i> Payout Requests
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Instructors Tab -->
+        <div class="tab-pane fade show active" id="instructors" role="tabpanel">
+            <!-- Pending Instructors for Verification -->
+            {% if pending_instructors %}
+                <div class="card mb-4">
+                    <div class="card-header bg-warning">
+                        <h5 class="mb-0">
+                            <i class="bi bi-exclamation-triangle"></i> Pending Instructor Verification ({{ pending_instructors.count }})
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Joined</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for instructor in pending_instructors %}
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    {% if instructor.profile_picture %}
+                                                        <img src="{{ instructor.profile_picture.url }}" 
+                                                             alt="Profile" 
+                                                             class="rounded-circle me-2" 
+                                                             style="width: 32px; height: 32px; object-fit: cover;">
+                                                    {% else %}
+                                                        <div class="bg-secondary rounded-circle me-2 d-flex align-items-center justify-content-center" 
+                                                             style="width: 32px; height: 32px;">
+                                                            <i class="bi bi-person text-white"></i>
+                                                        </div>
+                                                    {% endif %}
+                                                    <div>
+                                                        <strong>{{ instructor.get_full_name|default:instructor.username }}</strong>
+                                                        {% if not instructor.get_full_name %}
+                                                            <br><small class="text-muted">@{{ instructor.username }}</small>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>{{ instructor.email }}</td>
+                                            <td>
+                                                <span class="text-muted">{{ instructor.created_at|date:"M d, Y" }}</span>
+                                                <br><small class="text-muted">{{ instructor.created_at|timesince }} ago</small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-warning">
+                                                    <i class="bi bi-clock"></i> Pending Review
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <form method="post" 
+                                                          action="{% url 'verify_instructor' instructor.id %}" 
+                                                          style="display: inline;">
+                                                        {% csrf_token %}
+                                                        <button type="submit" 
+                                                                class="btn btn-sm btn-success" 
+                                                                title="Approve Instructor">
+                                                            <i class="bi bi-check-circle"></i> Approve
+                                                        </button>
+                                                    </form>
+                                                    <a href="{% url 'admin_verifications' %}" 
+                                                       class="btn btn-sm btn-outline-primary" 
+                                                       title="Review Details">
+                                                        <i class="bi bi-eye"></i> Review
+                                                    </a>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="card-footer">
+                            <a href="{% url 'admin_verifications' %}" class="btn btn-warning">
+                                <i class="bi bi-shield-check"></i> Review All Pending Applications
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- All Instructors -->
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-people"></i> All Instructors ({{ all_instructors.count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if all_instructors %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Verification</th>
+                                        <th>Courses</th>
+                                        <th>Joined</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for instructor in all_instructors %}
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    {% if instructor.profile_picture %}
+                                                        <img src="{{ instructor.profile_picture.url }}" 
+                                                             alt="Profile" 
+                                                             class="rounded-circle me-2" 
+                                                             style="width: 32px; height: 32px; object-fit: cover;">
+                                                    {% else %}
+                                                        <div class="bg-secondary rounded-circle me-2 d-flex align-items-center justify-content-center" 
+                                                             style="width: 32px; height: 32px;">
+                                                            <i class="bi bi-person text-white"></i>
+                                                        </div>
+                                                    {% endif %}
+                                                    <div>
+                                                        <strong>{{ instructor.get_full_name|default:instructor.username }}</strong>
+                                                        {% if not instructor.get_full_name %}
+                                                            <br><small class="text-muted">@{{ instructor.username }}</small>
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>{{ instructor.email }}</td>
+                                            <td>
+                                                {% if instructor.is_active %}
+                                                    <span class="badge bg-success">
+                                                        <i class="bi bi-check-circle"></i> Active
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-x-circle"></i> Inactive
+                                                    </span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if instructor.verification_status == 'verified' %}
+                                                    <span class="badge bg-success">
+                                                        <i class="bi bi-shield-check"></i> Verified
+                                                    </span>
+                                                {% elif instructor.verification_status == 'action_required' %}
+                                                    <span class="badge bg-warning">
+                                                        <i class="bi bi-exclamation-triangle"></i> Action Required
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">
+                                                        <i class="bi bi-clock"></i> Pending
+                                                    </span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-info">
+                                                    {{ instructor.courses.count }} course{{ instructor.courses.count|pluralize }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="text-muted">{{ instructor.created_at|date:"M d, Y" }}</span>
+                                                <br><small class="text-muted">{{ instructor.created_at|timesince }} ago</small>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <!-- Approve Button (Green) -->
+                                                    {% if instructor.verification_status != 'verified' %}
+                                                        <form method="post" 
+                                                              action="{% url 'approve_instructor_admin' instructor.id %}" 
+                                                              style="display: inline;"
+                                                              onsubmit="return confirm('Approve {{ instructor.get_full_name|default:instructor.username }} as a verified instructor?');">
+                                                            {% csrf_token %}
+                                                            <button type="submit" 
+                                                                    class="btn btn-sm btn-success" 
+                                                                    title="Approve Instructor">
+                                                                <i class="bi bi-check-circle"></i> Approve
+                                                            </button>
+                                                        </form>
+                                                    {% else %}
+                                                        <button class="btn btn-sm btn-outline-success" disabled title="Already Verified">
+                                                            <i class="bi bi-shield-check"></i> Verified
+                                                        </button>
+                                                    {% endif %}
+                                                    
+                                                    <!-- Deactivate Button (Red) -->
+                                                    {% if instructor != request.user %}
+                                                        {% if instructor.is_active %}
+                                                            <form method="post" 
+                                                                  action="{% url 'deactivate_instructor_admin' instructor.id %}" 
+                                                                  style="display: inline;"
+                                                                  onsubmit="return confirm('⚠️ DEACTIVATE INSTRUCTOR\n\nAre you sure you want to deactivate {{ instructor.get_full_name|default:instructor.username }}?\n\n❌ They will NOT be able to log in\n❌ Their courses will remain published\n❌ Students can still access their courses\n\nThis action can be reversed by clicking Activate.');">
+                                                                {% csrf_token %}
+                                                                <button type="submit" 
+                                                                        class="btn btn-sm btn-danger" 
+                                                                        title="Deactivate Instructor">
+                                                                    <i class="bi bi-x-circle"></i> Deactivate
+                                                                </button>
+                                                            </form>
+                                                        {% else %}
+                                                            <form method="post" 
+                                                                  action="{% url 'activate_instructor' instructor.id %}" 
+                                                                  style="display: inline;">
+                                                                {% csrf_token %}
+                                                                <button type="submit" 
+                                                                        class="btn btn-sm btn-warning" 
+                                                                        title="Activate Instructor">
+                                                                    <i class="bi bi-arrow-clockwise"></i> Activate
+                                                                </button>
+                                                            </form>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <button class="btn btn-sm btn-outline-secondary" 
+                                                                disabled 
+                                                                title="Cannot deactivate yourself">
+                                                            <i class="bi bi-shield-lock"></i> Self
+                                                        </button>
+                                                    {% endif %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-people" style="font-size: 3rem; color: #6c757d; opacity: 0.5;"></i>
+                            <h5 class="mt-3 text-muted">No Instructors Found</h5>
+                            <p class="text-muted">No instructors have registered on the platform yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Popular Courses Tab -->
+        <div class="tab-pane fade" id="courses" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-star"></i> Most Popular Courses
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if popular_courses %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Course Title</th>
+                                        <th>Instructor</th>
+                                        <th>Category</th>
+                                        <th>Students</th>
+                                        <th>Status</th>
+                                        <th>Price</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in popular_courses %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ course.title }}</strong><br>
+                                                <small class="text-muted">{{ course.description|truncatewords:10 }}</small>
+                                            </td>
+                                            <td>{{ course.instructor.get_full_name|default:course.instructor.username }}</td>
+                                            <td>
+                                                {% if course.category %}
+                                                    <span class="badge bg-secondary">{{ course.category.name }}</span>
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-primary">{{ course.student_count_annotated }}</span>
+                                            </td>
+                                            <td>
+                                                {% if course.status == 'published' %}
+                                                    <span class="badge bg-success">Published</span>
+                                                {% elif course.status == 'draft' %}
+                                                    <span class="badge bg-warning">Draft</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ course.get_status_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if course.price_type == 'free' %}
+                                                    <span class="badge bg-success">Free</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">${{ course.price }}</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No courses available yet.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Categories Tab -->
+        <div class="tab-pane fade" id="categories" role="tabpanel">
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-plus-circle"></i> Add New Category
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'manage_categories' %}">
+                        {% csrf_token %}
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <input type="text" class="form-control" name="name" placeholder="Category name" required>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <input type="text" class="form-control" name="description" placeholder="Description">
+                            </div>
+                            <div class="col-md-2 mb-3">
+                                <input type="text" class="form-control" name="icon" placeholder="Icon" value="folder">
+                            </div>
+                            <div class="col-md-2 mb-3">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="bi bi-plus-circle"></i> Add
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-tag"></i> All Categories ({{ categories.count }})
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if categories %}
+                        <div class="row">
+                            {% for category in categories %}
+                                <div class="col-md-6 mb-3">
+                                    <div class="card">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <h6 class="card-title">
+                                                        <i class="bi bi-{{ category.icon }}"></i> {{ category.name }}
+                                                    </h6>
+                                                    <p class="card-text text-muted small">{{ category.description }}</p>
+                                                    <small class="text-muted">{{ category.courses.count }} courses</small>
+                                                </div>
+                                                <form method="post" action="{% url 'delete_category' category.id %}" style="display: inline;" onsubmit="return confirm('Delete this category?');">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-danger">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No categories yet. Create one above!
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Enrollments Tab -->
+        <div class="tab-pane fade" id="enrollments" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> Recent Enrollments
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_enrollments %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Course</th>
+                                        <th>Status</th>
+                                        <th>Progress</th>
+                                        <th>Enrolled</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for enrollment in recent_enrollments %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ enrollment.student.get_full_name|default:enrollment.student.username }}</strong><br>
+                                                <small class="text-muted">{{ enrollment.student.email }}</small>
+                                            </td>
+                                            <td>{{ enrollment.course.title }}</td>
+                                            <td>
+                                                {% if enrollment.status == 'active' %}
+                                                    <span class="badge bg-success">Active</span>
+                                                {% elif enrollment.status == 'completed' %}
+                                                    <span class="badge bg-info">Completed</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ enrollment.get_status_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <div class="progress" style="height: 20px;">
+                                                    <div class="progress-bar" style="width: {{ enrollment.progress_percentage }}%">
+                                                        {{ enrollment.progress_percentage }}%
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>{{ enrollment.enrolled_at|date:"M d, Y H:i" }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No enrollments yet.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sales Tab -->
+        <div class="tab-pane fade" id="sales" role="tabpanel">
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-cart-check"></i> Sales Overview
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-4 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <i class="bi bi-cart-check" style="font-size: 2rem; color: var(--success-color);"></i>
+                                    <h3 class="mt-2">{{ total_sales_count }}</h3>
+                                    <p class="text-muted mb-0">Total Sales</p>
+                                    <small class="text-muted">All-time course purchases</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <i class="bi bi-cash-stack" style="font-size: 2rem; color: var(--primary-color);"></i>
+                                    <h3 class="mt-2">${{ total_platform_revenue|floatformat:2 }}</h3>
+                                    <p class="text-muted mb-0">Total Revenue</p>
+                                    <small class="text-muted">From completed enrollments</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <i class="bi bi-graph-up-arrow" style="font-size: 2rem; color: var(--info-color);"></i>
+                                    <h3 class="mt-2">
+                                        {% if total_sales_count > 0 %}
+                                            ${{ total_platform_revenue|floatformat:2|floatformat:0|add:"0"|floatformat:2|cut:"0"|cut:"."|default:"0" }}
+                                        {% else %}
+                                            $0
+                                        {% endif %}
+                                    </h3>
+                                    <p class="text-muted mb-0">Avg. Sale Value</p>
+                                    <small class="text-muted">
+                                        {% if total_sales_count > 0 %}
+                                            ${{ total_platform_revenue|floatformat:2 }} ÷ {{ total_sales_count }}
+                                        {% else %}
+                                            No sales yet
+                                        {% endif %}
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="mb-3">
+                        <i class="bi bi-trophy"></i> Top Selling Courses
+                    </h6>
+                    {% if top_selling_courses %}
+                        <div class="table-responsive mb-4">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>Course</th>
+                                        <th>Instructor</th>
+                                        <th>Price</th>
+                                        <th>Sales</th>
+                                        <th>Revenue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course in top_selling_courses %}
+                                        <tr>
+                                            <td>
+                                                <span class="badge 
+                                                    {% if forloop.counter == 1 %}bg-warning
+                                                    {% elif forloop.counter == 2 %}bg-secondary
+                                                    {% elif forloop.counter == 3 %}bg-danger
+                                                    {% else %}bg-light text-dark{% endif %}">
+                                                    #{{ forloop.counter }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong>{{ course.title }}</strong>
+                                            </td>
+                                            <td>
+                                                <small>{{ course.instructor.get_full_name|default:course.instructor.username }}</small>
+                                            </td>
+                                            <td>
+                                                {% if course.price_type == 'free' %}
+                                                    <span class="badge bg-success">Free</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">${{ course.price }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-primary">{{ course.sales_count }}</span>
+                                            </td>
+                                            <td>
+                                                <strong class="text-success">
+                                                    ${{ course.price|floatformat:2|add:"0"|floatformat:0|default:"0" }}
+                                                </strong>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-4">
+                            <i class="bi bi-info-circle"></i> No sales data available yet.
+                        </div>
+                    {% endif %}
+
+                    <h6 class="mb-3">
+                        <i class="bi bi-clock-history"></i> Recent Sales (Last 20)
+                    </h6>
+                    {% if recent_sales %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Student</th>
+                                        <th>Course</th>
+                                        <th>Instructor</th>
+                                        <th>Price</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for sale in recent_sales %}
+                                        <tr>
+                                            <td>
+                                                <span class="text-muted">{{ sale.enrolled_at|date:"M d, Y" }}</span>
+                                                <br>
+                                                <small class="text-muted">{{ sale.enrolled_at|time:"H:i" }}</small>
+                                            </td>
+                                            <td>
+                                                <strong>{{ sale.student.get_full_name|default:sale.student.username }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ sale.student.email }}</small>
+                                            </td>
+                                            <td>{{ sale.course.title }}</td>
+                                            <td>
+                                                <small>{{ sale.course.instructor.get_full_name|default:sale.course.instructor.username }}</small>
+                                            </td>
+                                            <td>
+                                                {% if sale.course.price_type == 'free' %}
+                                                    <span class="badge bg-success">Free</span>
+                                                {% else %}
+                                                    <span class="badge bg-info">${{ sale.course.price }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if sale.status == 'active' %}
+                                                    <span class="badge bg-success">
+                                                        <i class="bi bi-check-circle"></i> Active
+                                                    </span>
+                                                {% elif sale.status == 'completed' %}
+                                                    <span class="badge bg-info">
+                                                        <i class="bi bi-trophy"></i> Completed
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ sale.get_status_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No sales yet.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Payout Requests Tab -->
+        <div class="tab-pane fade" id="payouts" role="tabpanel">
+            <div class="card">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-cash-coin"></i> Payout Requests Management
+                    </h5>
+                    <a href="{% url 'admin_payout_requests' %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-arrow-right"></i> View All Requests
+                    </a>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-3 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title text-muted">Pending</h6>
+                                    <h3 class="mb-0">{{ total_pending }}</h3>
+                                    <small class="text-muted">${{ total_pending_amount|floatformat:2 }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title text-muted">Approved</h6>
+                                    <h3 class="mb-0">{{ total_approved }}</h3>
+                                    <small class="text-muted">${{ total_approved_amount|floatformat:2 }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title text-muted">Paid</h6>
+                                    <h3 class="mb-0">{{ total_paid }}</h3>
+                                    <small class="text-muted">${{ total_paid_amount|floatformat:2 }}</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="card text-center bg-light">
+                                <div class="card-body">
+                                    <h6 class="card-title text-muted">Rejected</h6>
+                                    <h3 class="mb-0">{{ total_rejected }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h6 class="mb-3">Top Earning Instructors</h6>
+                    {% if top_earning_instructors %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Instructor</th>
+                                        <th>Total Earned</th>
+                                        <th>Courses</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in top_earning_instructors %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ item.instructor.get_full_name|default:item.instructor.username }}</strong><br>
+                                                <small class="text-muted">{{ item.instructor.email }}</small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-success">${{ item.total_revenue|floatformat:2 }}</span>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-info">{{ item.instructor.courses.count }}</span>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No payout data available yet.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Links -->
+    <div class="row mt-4">
+        <div class="col-md-3 mb-3">
+            <a href="/django-admin/" class="btn btn-outline-primary w-100 py-3">
+                <i class="bi bi-gear"></i> Django Admin Panel
+            </a>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'manage_categories' %}" class="btn btn-outline-secondary w-100 py-3">
+                <i class="bi bi-tag"></i> Manage Categories
+            </a>
+        </div>
+        <div class="col-md-3 mb-3">
+            <a href="{% url 'admin_payout_requests' %}" class="btn btn-outline-success w-100 py-3">
+                <i class="bi bi-cash-coin"></i> Payout Requests
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .nav-tabs .nav-link {
+        color: #6366f1;
+        border-color: transparent;
+    }
+    
+    .nav-tabs .nav-link:hover {
+        border-color: #6366f1;
+        color: #6366f1;
+    }
+    
+    .nav-tabs .nav-link.active {
+        background-color: #f8fafc;
+        border-color: #6366f1;
+        color: #6366f1;
+        font-weight: 600;
+    }
+    
+    .timeline-item {
+        position: relative;
+    }
+    
+    .timeline-item:last-child {
+        border-bottom: none !important;
+    }
+</style>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+    // Monthly Enrollments Chart
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('enrollmentsChart');
+        if (ctx) {
+            const monthlyData = {{ monthly_enrollments|safe }};
+            
+            const labels = monthlyData.map(item => item.month);
+            const data = monthlyData.map(item => item.count);
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Monthly Enrollments',
+                        data: data,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointHoverRadius: 7,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                font: {
+                                    size: 12,
+                                    weight: '600'
+                                },
+                                color: '#1e293b',
+                                padding: 15
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1,  // Force whole number steps
+                                precision: 0,  // No decimal places
+                                callback: function(value) {
+                                    if (Math.floor(value) === value) {
+                                        return value;  // Only show integers
+                                    }
+                                },
+                                color: '#64748b',
+                                font: {
+                                    size: 11
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#64748b',
+                                font: {
+                                    size: 11
+                                }
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Course Distribution by Category Pie Chart
+        const categoryCtx = document.getElementById('categoryChart');
+        if (categoryCtx) {
+            const categoryData = {{ category_distribution|safe }};
+            
+            const labels = categoryData.map(item => item.category);
+            const data = categoryData.map(item => item.count);
+            
+            // Generate distinct colors for pie chart
+            const colors = [
+                '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e',
+                '#f97316', '#eab308', '#84cc16', '#22c55e',
+                '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9',
+                '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef'
+            ];
+            
+            new Chart(categoryCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors.slice(0, labels.length),
+                        borderColor: '#fff',
+                        borderWidth: 2,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                font: {
+                                    size: 11,
+                                    weight: '500'
+                                },
+                                color: '#1e293b',
+                                padding: 10,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                    const percentage = ((context.parsed / total) * 100).toFixed(1);
+                                    return context.label + ': ' + context.parsed + ' (' + percentage + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+    
+    // Add hover effect to clickable cards
+    document.addEventListener('DOMContentLoaded', function() {
+        const clickableCards = document.querySelectorAll('a .card');
+        clickableCards.forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-4px)';
+                this.style.boxShadow = '0 8px 16px rgba(0, 0, 0, 0.12)';
+            });
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+                this.style.boxShadow = '0 2px 8px rgba(0, 0, 0, 0.08)';
+            });
+        });
+    });
+</script>
+
+{% endblock %}

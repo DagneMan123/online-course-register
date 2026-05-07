@@ -1,0 +1,625 @@
+{% extends 'base.html' %}
+
+{% block title %}Instructor Dashboard - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="mb-1">Instructor Dashboard</h1>
+                <p class="text-muted">
+                    Welcome back, {{ user.first_name|default:user.username }}! Here's your teaching overview.
+                </p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'create_course' %}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-plus-circle"></i> Create New Course
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flagged Course Banners -->
+    {% if flagged_courses %}
+        {% for flagged_course in flagged_courses %}
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <div class="d-flex align-items-start">
+                            <div class="flex-shrink-0">
+                                <i class="bi bi-exclamation-triangle-fill" style="font-size: 1.5rem; color: #856404;"></i>
+                            </div>
+                            <div class="flex-grow-1 ms-3">
+                                <h6 class="alert-heading mb-2">
+                                    <i class="bi bi-flag"></i> Action Required: {{ flagged_course.course.title }}
+                                </h6>
+                                <p class="mb-2">
+                                    <strong>{{ flagged_course.message }}</strong>
+                                </p>
+                                {% if flagged_course.flag.notes %}
+                                    <p class="mb-2">
+                                        <small><strong>Admin Notes:</strong> {{ flagged_course.flag.notes }}</small>
+                                    </p>
+                                {% endif %}
+                                <div class="d-flex gap-2">
+                                    <a href="{% url 'edit_course' flagged_course.course.id %}" class="btn btn-warning btn-sm">
+                                        <i class="bi bi-pencil"></i> Edit Course
+                                    </a>
+                                    <form method="post" action="{% url 'resubmit_course' flagged_course.course.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-success btn-sm">
+                                            <i class="bi bi-arrow-clockwise"></i> Resubmit for Review
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Notification Bell (In-App Notifications) -->
+    {% if flagged_notifications and flagged_notifications.count > 0 %}
+        <div class="row mb-3">
+            <div class="col-12">
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    <div class="d-flex align-items-start">
+                        <div class="flex-shrink-0">
+                            <i class="bi bi-bell-fill" style="font-size: 1.5rem; color: #0c5460;"></i>
+                        </div>
+                        <div class="flex-grow-1 ms-3">
+                            <h6 class="alert-heading mb-2">
+                                <i class="bi bi-info-circle"></i> You have {{ flagged_notifications.count }} unread notification{{ flagged_notifications.count|pluralize }}
+                            </h6>
+                            {% for notification in flagged_notifications %}
+                                <div class="mb-2 p-2 border-start border-3 border-info bg-light">
+                                    <strong>{{ notification.title }}</strong><br>
+                                    <small class="text-muted">{{ notification.message|truncatewords:20 }}</small>
+                                    <div class="mt-1">
+                                        <button class="btn btn-sm btn-outline-info mark-notification-read" 
+                                                data-notification-id="{{ notification.id }}">
+                                            <i class="bi bi-check"></i> Mark as Read
+                                        </button>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- 1. PERFORMANCE ANALYTICS GRID -->
+    <div class="row mb-4">
+        <!-- Total Students Card -->
+        <div class="col-md-4 col-lg-4 mb-3">
+            <div class="card border-0 shadow-sm h-100 metric-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small mb-1">Total Students</p>
+                            <h3 class="mb-0">{{ total_students }}</h3>
+                            <small class="text-success">
+                                <i class="bi bi-arrow-up"></i> 
+                                Active learners
+                            </small>
+                        </div>
+                        <div class="metric-icon bg-primary">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Courses Card -->
+        <div class="col-md-4 col-lg-4 mb-3">
+            <div class="card border-0 shadow-sm h-100 metric-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small mb-1">Active Courses</p>
+                            <h3 class="mb-0">{{ active_courses }}</h3>
+                            <small class="text-info">
+                                <i class="bi bi-book"></i> 
+                                Published
+                            </small>
+                        </div>
+                        <div class="metric-icon bg-info">
+                            <i class="bi bi-book-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Average Rating Card -->
+        <div class="col-md-4 col-lg-4 mb-3">
+            <div class="card border-0 shadow-sm h-100 metric-card">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <p class="text-muted small mb-1">Average Rating</p>
+                            <h3 class="mb-0">{{ average_rating|default:"N/A" }}</h3>
+                            <small class="text-warning">
+                                {% if average_rating %}
+                                    {% for i in "12345" %}
+                                        {% if i|add:0 <= average_rating %}
+                                            <i class="bi bi-star-fill"></i>
+                                        {% else %}
+                                            <i class="bi bi-star"></i>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% else %}
+                                    <i class="bi bi-star"></i> No reviews yet
+                                {% endif %}
+                            </small>
+                        </div>
+                        <div class="metric-icon bg-warning">
+                            <i class="bi bi-star-fill"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Analytics Section -->
+    <div class="row mb-4">
+        <div class="col-lg-8 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-clipboard-data"></i> Professional Quiz Analytics
+                        </h5>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Export options">
+                            <a href="{% url 'instructor_quiz_results' %}" class="btn btn-outline-primary">
+                                <i class="bi bi-table"></i> View All Results
+                            </a>
+                            <a href="{% url 'export_performance_pdf' %}" class="btn btn-outline-danger">
+                                <i class="bi bi-file-pdf"></i> PDF
+                            </a>
+                            <a href="{% url 'export_performance_excel' %}" class="btn btn-outline-success">
+                                <i class="bi bi-file-earmark-spreadsheet"></i> Excel
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if quiz_analytics.total_attempts > 0 %}
+                        <div class="row">
+                            <!-- Analytics Cards -->
+                            <div class="col-md-4 text-center">
+                                <div class="analytics-card mb-3">
+                                    <div class="analytics-value">{{ quiz_analytics.average_score|floatformat:1 }}%</div>
+                                    <div class="analytics-label">Average Class Score</div>
+                                    <small class="text-info">
+                                        <i class="bi bi-trophy"></i> Best Scores Only
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <div class="analytics-card mb-3">
+                                    <div class="analytics-value text-success">{{ quiz_analytics.pass_rate }}%</div>
+                                    <div class="analytics-label">Pass Rate</div>
+                                    <small class="text-success">Based on best attempts</small>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <div class="analytics-card mb-3">
+                                    <div class="analytics-value text-primary">{{ quiz_analytics.total_attempts }}</div>
+                                    <div class="analytics-label">Total Attempts</div>
+                                    <small class="text-primary">All time</small>
+                                </div>
+                            </div>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-clipboard-x text-muted" style="font-size: 3rem;"></i>
+                            <h6 class="text-muted mt-2">No Quiz Data Yet</h6>
+                            <p class="text-muted small">Quiz analytics will appear here once students start taking quizzes in your courses.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quiz Performance List (Best Scores per Student per Course) -->
+        {% if quiz_analytics.performance_list %}
+        <div class="col-lg-8 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-trophy"></i> Quiz Performance (Best Scores)
+                    </h5>
+                    <span class="badge bg-info">{{ quiz_analytics.performance_list|length }} Student-Course Combinations</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Student</th>
+                                    <th>Course</th>
+                                    <th class="text-center">Best Score</th>
+                                    <th class="text-center">Attempts</th>
+                                    <th class="text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for perf in quiz_analytics.performance_list %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-circle-sm me-2" style="width: 35px; height: 35px; background-color: #6c63ff; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold;">
+                                                {{ perf.student.first_name|first|default:perf.student.username|first|upper }}
+                                            </div>
+                                            <div>
+                                                <strong>{{ perf.student.get_full_name|default:perf.student.username }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ perf.student.email }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <strong>{{ perf.course.title }}</strong>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge {% if perf.is_passed %}bg-success{% else %}bg-danger{% endif %}" style="font-size: 16px; padding: 8px 14px;">
+                                            {{ perf.best_score }}%
+                                        </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary">{{ perf.attempt_count }}</span>
+                                    </td>
+                                    <td class="text-center">
+                                        {% if perf.is_passed %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check-circle"></i> Passed
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-x-circle"></i> Failed
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-light text-center">
+                    <small class="text-muted">
+                        <i class="bi bi-info-circle"></i> Showing best scores per student per course. 
+                        Average: <strong>{{ quiz_analytics.average_score }}%</strong> | 
+                        Pass Rate: <strong class="text-success">{{ quiz_analytics.pass_rate }}%</strong>
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Recent Quiz Attempts -->
+        {% if quiz_analytics.recent_attempts %}
+            <div class="col-lg-4 mb-3">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0">
+                            <i class="bi bi-clock-history"></i> Recent Quiz Activity
+                        </h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="list-group list-group-flush">
+                            {% for activity in quiz_analytics.recent_attempts %}
+                                <div class="list-group-item">
+                                    <!-- Main Row: Student Name and BEST Score -->
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-circle-sm me-2" style="width: 50px; height: 50px; background-color: #6c63ff; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 20px;">
+                                                {{ activity.student.first_name|first|default:activity.student.username|first|upper }}
+                                            </div>
+                                            <strong style="font-size: 18px;">{{ activity.student.get_full_name|default:activity.student.username }}</strong>
+                                        </div>
+                                        <span class="badge {% if activity.is_passed %}bg-success{% else %}bg-danger{% endif %}" style="font-size: 16px; padding: 10px 16px;">
+                                            {{ activity.best_score|floatformat:1 }}%
+                                        </span>
+                                    </div>
+                                    
+                                    <!-- Course Titles (stacked below student name) -->
+                                    <div class="mb-2" style="padding-left: 62px;">
+                                        {% for course_title in activity.course_titles %}
+                                            <div class="text-muted" style="font-size: 15px;">{{ course_title }}</div>
+                                        {% endfor %}
+                                    </div>
+                                    
+                                    <!-- History Button (aligned to the right) -->
+                                    <div class="d-flex justify-content-end">
+                                        {% if activity.history_count > 1 %}
+                                            <button class="btn btn-outline-secondary" 
+                                                    type="button" 
+                                                    data-bs-toggle="collapse" 
+                                                    data-bs-target="#history-{{ activity.student.id }}-{{ activity.course.id }}" 
+                                                    aria-expanded="false"
+                                                    style="border-radius: 25px; padding: 8px 20px; font-size: 14px;">
+                                                <i class="bi bi-clock-history"></i> History ({{ activity.history_count }}) <i class="bi bi-chevron-down"></i>
+                                            </button>
+                                        {% else %}
+                                            <span class="badge bg-secondary" style="padding: 8px 16px; font-size: 13px;">
+                                                <i class="bi bi-info-circle"></i> First attempt
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                    
+                                    <!-- Collapsible History -->
+                                    {% if activity.history_count > 1 %}
+                                        <div class="collapse mt-3" id="history-{{ activity.student.id }}-{{ activity.course.id }}">
+                                            <div class="card card-body p-3 bg-light">
+                                                <div class="mb-3">
+                                                    <strong>All Attempts:</strong>
+                                                    <span class="badge bg-info ms-2">{{ activity.history_count }} total</span>
+                                                    <span class="badge bg-success ms-1">Best: {{ activity.best_score }}%</span>
+                                                </div>
+                                                <div class="list-group">
+                                                    {% for hist_attempt in activity.history_attempts %}
+                                                        <div class="list-group-item p-3 bg-white mb-2 rounded border">
+                                                            <div class="d-flex justify-content-between align-items-center">
+                                                                <div class="flex-grow-1">
+                                                                    <div class="mb-1">
+                                                                        <strong>{{ hist_attempt.quiz.title }}</strong>
+                                                                    </div>
+                                                                    <small class="text-muted">
+                                                                        <i class="bi bi-calendar"></i> {{ hist_attempt.attempted_at|date:"M d, Y H:i" }}
+                                                                        <span class="ms-2">
+                                                                            <i class="bi bi-clock"></i> {{ hist_attempt.attempted_at|timesince }} ago
+                                                                        </span>
+                                                                    </small>
+                                                                </div>
+                                                                <div class="text-end">
+                                                                    <span class="badge {% if hist_attempt.is_passed %}bg-success{% else %}bg-danger{% endif %}" style="font-size: 14px; padding: 8px 14px;">
+                                                                        {{ hist_attempt.score }}%
+                                                                        {% if hist_attempt.score == activity.best_score %}
+                                                                            <i class="bi bi-star-fill ms-1"></i>
+                                                                        {% endif %}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- 2. DYNAMIC COURSE MANAGEMENT -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="bi bi-list-check"></i> Course Management
+                        </h5>
+                        <div>
+                            <span class="badge bg-primary">{{ total_courses }} Total</span>
+                            <span class="badge bg-success">{{ published_courses }} Published</span>
+                            <span class="badge bg-warning">{{ draft_courses }} Draft</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if courses_with_stats %}
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Course Title</th>
+                                        <th>Status</th>
+                                        <th>Students</th>
+                                        <th>Lessons</th>
+                                        <th>Revenue</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for course_data in courses_with_stats %}
+                                        <tr>
+                                            <td>
+                                                <strong>{{ course_data.course.title }}</strong>
+                                                <br>
+                                                <small class="text-muted">{{ course_data.course.category.name }}</small>
+                                            </td>
+                                            <td>
+                                                {% if course_data.status == 'published' %}
+                                                    <span class="badge bg-success">Published</span>
+                                                {% elif course_data.status == 'draft' %}
+                                                    <span class="badge bg-warning">Draft</span>
+                                                {% elif course_data.status == 'pending_review' %}
+                                                    <span class="badge bg-info">Pending Review</span>
+                                                {% elif course_data.status == 'flagged' %}
+                                                    <span class="badge bg-warning">
+                                                        <i class="bi bi-flag"></i> Flagged for Review
+                                                    </span>
+                                                {% elif course_data.status == 'hidden' %}
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-eye-slash"></i> Hidden
+                                                    </span>
+                                                {% elif course_data.status == 'archived' %}
+                                                    <span class="badge bg-secondary">Archived</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">{{ course_data.course.get_status_display }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                <i class="bi bi-people"></i> {{ course_data.student_count }}
+                                            </td>
+                                            <td>
+                                                <i class="bi bi-book"></i> {{ course_data.lessons_count }}
+                                            </td>
+                                            <td>
+                                                ${{ course_data.revenue|floatformat:2 }}
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <a href="{% url 'manage_curriculum' course_data.course.id %}" 
+                                                       class="btn btn-outline-primary" title="Manage Curriculum">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
+                                                    <a href="{% url 'edit_course' course_data.course.id %}" 
+                                                       class="btn btn-outline-secondary" title="Edit Course">
+                                                        <i class="bi bi-gear"></i>
+                                                    </a>
+                                                    <button type="button" 
+                                                            class="btn btn-outline-danger" 
+                                                            title="Delete Course"
+                                                            onclick="confirmDeleteCourse('{{ course_data.course.id }}', '{{ course_data.course.title|escapejs }}', {{ course_data.student_count }})">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-inbox" style="font-size: 3rem; color: #ccc;"></i>
+                            <p class="text-muted mt-3">No courses yet. Create your first course to get started!</p>
+                            <a href="{% url 'create_course' %}" class="btn btn-primary">
+                                <i class="bi bi-plus-circle"></i> Create Course
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</div>
+
+<style>
+.metric-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.metric-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.metric-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+}
+
+.border-left-warning {
+    border-left: 4px solid #ffc107;
+}
+
+.avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+    font-size: 16px;
+    text-transform: uppercase;
+}
+</style>
+
+<script>
+// Mark Notification as Read
+document.addEventListener('DOMContentLoaded', function() {
+    const markReadButtons = document.querySelectorAll('.mark-notification-read');
+    
+    markReadButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const notificationId = this.getAttribute('data-notification-id');
+            const notificationDiv = this.closest('.mb-2');
+            
+            // Disable button and show loading
+            this.disabled = true;
+            this.innerHTML = '<i class="bi bi-hourglass-split"></i> Marking...';
+            
+            // Send AJAX request
+            fetch(`/instructor/notification/${notificationId}/read/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Fade out and remove notification
+                    notificationDiv.style.transition = 'opacity 0.5s';
+                    notificationDiv.style.opacity = '0';
+                    
+                    setTimeout(() => {
+                        notificationDiv.remove();
+                        
+                        // Check if there are any notifications left
+                        const remainingNotifications = document.querySelectorAll('.mark-notification-read').length;
+                        
+                        if (remainingNotifications === 0) {
+                            // Remove the entire notification alert
+                            const alertBox = document.querySelector('.alert-info');
+                            if (alertBox) {
+                                alertBox.style.transition = 'opacity 0.5s';
+                                alertBox.style.opacity = '0';
+                                setTimeout(() => alertBox.remove(), 500);
+                            }
+                        } else {
+                            // Update notification count
+                            const countElement = document.querySelector('.alert-heading');
+                            if (countElement) {
+                                const newCount = remainingNotifications;
+                                const plural = newCount !== 1 ? 's' : '';
+                                countElement.innerHTML = `<i class="bi bi-info-circle"></i> You have ${newCount} unread notification${plural}`;
+                            }
+                        }
+                    }, 500);
+                } else {
+                    // Show error
+                    alert('Error: ' + (data.error || 'Could not mark notification as read'));
+                    this.disabled = false;
+                    this.innerHTML = '<i class="bi bi-check"></i> Mark as Read';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error: Could not mark notification as read. Please try again.');
+                this.disabled = false;
+                this.innerHTML = '<i class="bi bi-check"></i> Mark as Read';
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

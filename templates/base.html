@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EduFlow - Online Course Registration{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #6366f1;
+            --secondary-color: #8b5cf6;
+            --success-color: #10b981;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --info-color: #3b82f6;
+            --sidebar-width: 280px;
+            --sidebar-bg: #1e293b;
+            --sidebar-text: #e2e8f0;
+            
+            /* Professional Background Colors */
+            --bg-primary: #f1f5f9;
+            --bg-secondary: #ffffff;
+            --bg-accent: #f8fafc;
+            --bg-subtle: #e2e8f0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+            background-attachment: fixed;
+            color: #1e293b;
+            min-height: 100vh;
+        }
+        
+        /* Sidebar Styles */
+        .sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            width: var(--sidebar-width);
+            background-color: var(--sidebar-bg);
+            color: var(--sidebar-text);
+            overflow-y: auto;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            padding-top: 0;
+        }
+        
+        .sidebar.show {
+            transform: translateX(0);
+        }
+        
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        }
+        
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: white;
+            text-decoration: none;
+        }
+        
+        .sidebar-brand i {
+            font-size: 1.75rem;
+        }
+        
+        .sidebar-nav {
+            padding: 0.5rem 0;
+            list-style: none;
+            margin: 0;
+        }
+        
+        .sidebar-nav-section {
+            padding: 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .sidebar-nav-section:last-child {
+            border-bottom: none;
+        }
+        
+        .sidebar-nav-section-title {
+            padding: 0.5rem 1.5rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 0.5px;
+            margin-top: 1.25rem;
+            margin-bottom: 0.3rem;
+        }
+        
+        .sidebar-nav-section:first-child .sidebar-nav-section-title {
+            margin-top: 0.5rem;
+        }
+        
+        .sidebar-nav-link {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.625rem 1.5rem;
+            color: var(--sidebar-text);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            font-size: 0.9375rem;
+        }
+        
+        .sidebar-nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            color: white;
+            border-left-color: var(--primary-color);
+            padding-left: 1.25rem;
+        }
+        
+        .sidebar-nav-link.active {
+            background: linear-gradient(90deg, rgba(99, 102, 241, 0.2) 0%, rgba(99, 102, 241, 0.05) 100%);
+            color: #c4b5fd;
+            border-left-color: #a78bfa;
+            border-left-width: 4px;
+            font-weight: 600;
+            padding: 0.75rem 1.5rem;
+            margin: 0.25rem 0;
+            box-shadow: inset 0 1px 3px rgba(99, 102, 241, 0.2);
+        }
+        
+        .sidebar-nav-link i {
+            width: 1.25rem;
+            text-align: center;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+        
+        .sidebar-user-profile {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: auto;
+        }
+        
+        .user-profile-card {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            background-color: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            margin-bottom: 1rem;
+        }
+        
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: white;
+            flex-shrink: 0;
+        }
+        
+        .user-info {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .user-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: white;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .user-role {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .badge-role {
+            display: inline-block;
+            font-size: 0.65rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            margin-top: 0.25rem;
+        }
+        
+        .badge-student {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .badge-instructor {
+            background-color: #fce7f3;
+            color: #be185d;
+        }
+        
+        .badge-admin {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+        
+        .sidebar-logout {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.5rem;
+            color: #ef4444;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+            width: 100%;
+            border: none;
+            background: none;
+            cursor: pointer;
+            text-align: left;
+        }
+        
+        .sidebar-logout:hover {
+            background-color: rgba(239, 68, 68, 0.1);
+            color: #ff6b6b;
+            border-left-color: #ef4444;
+            padding-left: 1.25rem;
+        }
+        
+        /* Main Content with Sidebar */
+        .main-wrapper {
+            margin-left: var(--sidebar-width);
+            transition: margin-left 0.3s ease;
+        }
+        
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.5rem;
+            letter-spacing: -0.5px;
+        }
+        
+        .nav-link {
+            transition: all 0.3s ease;
+            margin: 0 0.5rem;
+        }
+        
+        .nav-link:hover {
+            color: #fff !important;
+            transform: translateY(-2px);
+        }
+        
+        .nav-link.btn-link {
+            color: white !important;
+            text-decoration: none;
+            padding: 0.5rem 0.75rem;
+        }
+        
+        .nav-link.btn-link:hover {
+            color: #fff !important;
+        }
+        
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary:hover {
+            background-color: var(--secondary-color);
+            border-color: var(--secondary-color);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+        }
+        
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        
+        .alert {
+            border-radius: 8px;
+            border: none;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .footer {
+            background-color: #1e293b;
+            color: #e2e8f0;
+            padding: 3rem 0;
+            margin-top: 4rem;
+        }
+        
+        .footer a {
+            color: #cbd5e1;
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+        
+        .footer a:hover {
+            color: var(--primary-color);
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+        }
+        
+        .container-main {
+            min-height: calc(100vh - 200px);
+        }
+        
+        .sidebar-toggle {
+            display: none;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+        
+        /* Mobile Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                width: 100%;
+                max-width: var(--sidebar-width);
+            }
+            
+            .sidebar.show {
+                transform: translateX(0);
+                box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+            }
+            
+            .main-wrapper {
+                margin-left: 0;
+            }
+            
+            .sidebar-toggle {
+                display: block;
+            }
+            
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background-color: rgba(0, 0, 0, 0.5);
+                z-index: 999;
+            }
+            
+            .sidebar-overlay.show {
+                display: block;
+            }
+        }
+        
+        /* Scrollbar Styling */
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .sidebar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+        
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        /* Notification Dropdown Styling */
+        .notification-item {
+            border-left: 3px solid #cbd5e1;
+            transition: all 0.3s ease;
+        }
+        
+        .notification-item[data-color="info"] {
+            border-left-color: #3b82f6;
+        }
+        
+        .notification-item[data-color="success"] {
+            border-left-color: #10b981;
+        }
+        
+        .notification-item[data-color="warning"] {
+            border-left-color: #f59e0b;
+        }
+        
+        .notification-item[data-color="danger"] {
+            border-left-color: #ef4444;
+        }
+        
+        .notification-item[data-color="secondary"] {
+            border-left-color: #6b7280;
+        }
+        
+        .notification-item:hover {
+            background-color: #f3f4f6;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Sidebar Overlay (Mobile) -->
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    
+    <!-- Sidebar -->
+    {% if user.is_authenticated %}
+    <aside class="sidebar" id="sidebar">
+        <!-- Sidebar Header -->
+        <div class="sidebar-header">
+            <a href="{% url 'home' %}" class="sidebar-brand">
+                <i class="bi bi-book-half"></i>
+                <span>{{ site_name|default:"EduFlow" }}</span>
+            </a>
+        </div>
+        
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar-nav">
+            {% if user.is_student %}
+                <!-- Student Navigation -->
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Learning</div>
+                    <a href="{% url 'student_dashboard' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_dashboard' %}active{% endif %}">
+                        <i class="bi bi-house"></i>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="{% url 'student_my_learning' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_my_learning' %}active{% endif %}">
+                        <i class="bi bi-book"></i>
+                        <span>My Learning</span>
+                    </a>
+                    <a href="{% url 'student_course_catalog' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_course_catalog' %}active{% endif %}">
+                        <i class="bi bi-search"></i>
+                        <span>Course Catalog</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Progress</div>
+                    <a href="{% url 'student_certificates' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_certificates' %}active{% endif %}">
+                        <i class="bi bi-award"></i>
+                        <span>Certificates</span>
+                    </a>
+                    <a href="{% url 'my_reviews' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'my_reviews' %}active{% endif %}">
+                        <i class="bi bi-star"></i>
+                        <span>My Reviews</span>
+                    </a>
+                    <a href="{% url 'student_wishlist' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_wishlist' %}active{% endif %}">
+                        <i class="bi bi-heart"></i>
+                        <span>Wishlist</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Support</div>
+                    <a href="{% url 'user_tickets' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'user_tickets' or request.resolver_match.url_name == 'submit_support_ticket' or request.resolver_match.url_name == 'ticket_detail' %}active{% endif %}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>Help & Support</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Account</div>
+                    <a href="{% url 'profile' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+                        <i class="bi bi-person"></i>
+                        <span>Profile</span>
+                    </a>
+                </div>
+            
+            {% elif user.is_instructor %}
+                <!-- Instructor Navigation -->
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Overview</div>
+                    <a href="{% url 'instructor_dashboard' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'instructor_dashboard' %}active{% endif %}">
+                        <i class="bi bi-house"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Courses</div>
+                    <a href="{% url 'create_course' %}" class="sidebar-nav-link">
+                        <i class="bi bi-plus-circle"></i>
+                        <span>Create Course</span>
+                    </a>
+                    <a href="{% url 'instructor_my_courses' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'instructor_my_courses' %}active{% endif %}">
+                        <i class="bi bi-collection"></i>
+                        <span>My Courses</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Analytics</div>
+                    <a href="{% url 'instructor_analytics' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'instructor_analytics' %}active{% endif %}">
+                        <i class="bi bi-graph-up"></i>
+                        <span>Student Analytics</span>
+                    </a>
+                    <a href="{% url 'instructor_finance' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'instructor_finance' or request.resolver_match.url_name == 'instructor_revenue' or request.resolver_match.url_name == 'instructor_payout_requests' %}active{% endif %}">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Finance</span>
+                    </a>
+                    <a href="{% url 'instructor_reviews' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'instructor_reviews' %}active{% endif %}">
+                        <i class="bi bi-star"></i>
+                        <span>Reviews & Feedback</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Support</div>
+                    <a href="{% url 'user_tickets' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'user_tickets' or request.resolver_match.url_name == 'submit_support_ticket' or request.resolver_match.url_name == 'ticket_detail' %}active{% endif %}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>Help & Support</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Account</div>
+                    <a href="{% url 'profile' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+                        <i class="bi bi-person"></i>
+                        <span>Profile</span>
+                    </a>
+                </div>
+            
+            {% elif user.is_admin_user %}
+                <!-- Admin Navigation -->
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Command Center</div>
+                    <a href="{% url 'admin_portal' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_portal' %}active{% endif %}">
+                        <i class="bi bi-house"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Management</div>
+                    <a href="{% url 'admin_users' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}">
+                        <i class="bi bi-people"></i>
+                        <span>User Management</span>
+                    </a>
+                    <a href="{% url 'admin_verifications' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_verifications' %}active{% endif %}">
+                        <i class="bi bi-check-circle"></i>
+                        <span>Instructor Verifications</span>
+                    </a>
+                    <a href="{% url 'manage_categories' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'manage_categories' %}active{% endif %}">
+                        <i class="bi bi-tag"></i>
+                        <span>Categories</span>
+                    </a>
+                    <a href="{% url 'admin_payout_requests' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_payout_requests' %}active{% endif %}">
+                        <i class="bi bi-cash-coin"></i>
+                        <span>Payout Requests</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Moderation</div>
+                    <a href="{% url 'admin_course_approvals' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_course_approvals' %}active{% endif %}">
+                        <i class="bi bi-check-square"></i>
+                        <span>Course Approvals</span>
+                    </a>
+                    <a href="{% url 'admin_moderation' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_moderation' %}active{% endif %}">
+                        <i class="bi bi-shield-check"></i>
+                        <span>Content Moderation</span>
+                    </a>
+                    <a href="{% url 'admin_audit_logs' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'admin_audit_logs' %}active{% endif %}">
+                        <i class="bi bi-file-text"></i>
+                        <span>Audit Logs</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Analytics & Finance</div>
+                    <a href="{% url 'global_performance_report' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'global_performance_report' %}active{% endif %}">
+                        <i class="bi bi-graph-up"></i>
+                        <span>Performance Report</span>
+                    </a>
+                    <a href="{% url 'student_performance_report' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'student_performance_report' %}active{% endif %}">
+                        <i class="bi bi-bar-chart"></i>
+                        <span>Student Performance</span>
+                    </a>
+                    <a href="{% url 'sales_transactions' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'sales_transactions' %}active{% endif %}">
+                        <i class="bi bi-receipt"></i>
+                        <span>Sales Transactions</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">System</div>
+                    <a href="{% url 'platform_settings' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'platform_settings' %}active{% endif %}">
+                        <i class="bi bi-gear"></i>
+                        <span>Platform Settings</span>
+                    </a>
+                    <a href="{% url 'support_tickets' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'support_tickets' %}active{% endif %}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>Support Tickets</span>
+                    </a>
+                    <a href="{% url 'announcements' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'announcements' %}active{% endif %}">
+                        <i class="bi bi-megaphone"></i>
+                        <span>Announcements</span>
+                    </a>
+                </div>
+                
+                <div class="sidebar-nav-section">
+                    <div class="sidebar-nav-section-title">Account</div>
+                    <a href="{% url 'profile' %}" class="sidebar-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">
+                        <i class="bi bi-person"></i>
+                        <span>Profile</span>
+                    </a>
+                </div>
+            {% endif %}
+        </nav>
+        
+        <!-- User Profile Section -->
+        <div class="sidebar-user-profile">
+            <div class="user-profile-card">
+                <div class="user-avatar">
+                    {{ user.first_name|first|upper }}
+                </div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.get_full_name|default:user.email }}</div>
+                    <div class="user-role">
+                        {% if user.is_student %}
+                            <span class="badge badge-role badge-student">Student</span>
+                        {% elif user.is_instructor %}
+                            <span class="badge badge-role badge-instructor">Instructor</span>
+                        {% elif user.is_admin_user %}
+                            <span class="badge badge-role badge-admin">Admin</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <a href="{% url 'logout' %}" class="sidebar-logout">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Sign Out</span>
+            </a>
+        </div>
+    </aside>
+    {% endif %}
+    
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+        <!-- Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+            <div class="container-fluid">
+                {% if user.is_authenticated %}
+                <button class="sidebar-toggle" id="sidebarToggle">
+                    <i class="bi bi-list"></i>
+                </button>
+                {% endif %}
+                <a class="navbar-brand" href="{% url 'home' %}">
+                    <i class="bi bi-book-half"></i> {{ site_name|default:"EduFlow" }}
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto">
+                        {% if user.is_authenticated %}
+                            <!-- Notification Bell -->
+                            <li class="nav-item">
+                                {% if unread_notifications_count > 0 %}
+                                <button class="nav-link btn btn-link position-relative" data-bs-toggle="dropdown">
+                                    <i class="bi bi-bell"></i>
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.6rem;">
+                                        {{ unread_notifications_count }}
+                                    </span>
+                                </button>
+                                {% else %}
+                                <button class="nav-link btn btn-link position-relative" data-bs-toggle="dropdown">
+                                    <i class="bi bi-bell"></i>
+                                </button>
+                                {% endif %}
+                                <ul class="dropdown-menu dropdown-menu-end" style="min-width: 350px; max-height: 400px; overflow-y: auto;">
+                                    <li><h6 class="dropdown-header">
+                                        <i class="bi bi-bell"></i> Notifications
+                                        {% if unread_notifications_count > 0 %}
+                                        <span class="badge bg-danger ms-2">{{ unread_notifications_count }} new</span>
+                                        {% endif %}
+                                    </h6></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    {% if unread_notifications %}
+                                        {% for notification in unread_notifications|slice:":5" %}
+                                        <li>
+                                            <a class="dropdown-item small notification-item" href="{% url 'user_tickets' %}" data-color="{{ notification.color_class }}">
+                                                <div class="d-flex justify-content-between align-items-start">
+                                                    <div class="flex-grow-1">
+                                                        <i class="bi bi-{{ notification.icon_class }}"></i>
+                                                        <strong>{{ notification.title|truncatewords:5 }}</strong>
+                                                        <p class="mb-0 text-muted" style="font-size: 0.8rem;">{{ notification.message|truncatewords:10 }}</p>
+                                                        <small class="text-muted">{{ notification.created_at|timesince }} ago</small>
+                                                    </div>
+                                                    <button class="btn btn-sm btn-link p-0 ms-2" onclick="markNotificationRead('{{ notification.id }}'); event.preventDefault();">
+                                                        <i class="bi bi-check"></i>
+                                                    </button>
+                                                </div>
+                                            </a>
+                                        </li>
+                                        {% endfor %}
+                                        {% if unread_notifications|length > 5 %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item text-center small" href="{% url 'user_tickets' %}">View all {{ unread_notifications|length }} notifications</a></li>
+                                        {% endif %}
+                                    {% else %}
+                                        <li><a class="dropdown-item small text-muted" href="#">No new notifications</a></li>
+                                    {% endif %}
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item text-center small" href="{% url 'user_tickets' %}">View Support Tickets</a></li>
+                                </ul>
+                            </li>
+                        {% endif %}
+                        {% if not user.is_authenticated %}
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'login' %}">
+                                    <i class="bi bi-box-arrow-in-right"></i> Login
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" href="{% url 'register' %}">
+                                    <i class="bi bi-person-plus"></i> Register
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Messages -->
+        <div class="container-fluid mt-3">
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-info-circle"></i> {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+
+        <!-- Main Content -->
+        <div class="container-main">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <div class="row">
+                    <div class="col-md-4 mb-4">
+                        <h5 class="mb-3">
+                            <i class="bi bi-book-half"></i> {{ site_name|default:"EduFlow" }}
+                        </h5>
+                        <p>Professional online course registration and learning management system.</p>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <h5 class="mb-3">Quick Links</h5>
+                        <ul class="list-unstyled">
+                            <li><a href="{% url 'home' %}">Home</a></li>
+                            {% if not user.is_authenticated %}
+                                <li><a href="{% url 'login' %}">Login</a></li>
+                                <li><a href="{% url 'register' %}">Register</a></li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <h5 class="mb-3">Contact</h5>
+                        <p>
+                            <i class="bi bi-envelope"></i> {{ support_email|default:"support@eduflow.com" }}<br>
+                            <i class="bi bi-telephone"></i> +1 (555) 123-4567
+                        </p>
+                    </div>
+                </div>
+                <hr class="bg-secondary">
+                <div class="text-center">
+                    <p class="mb-0">&copy; 2026 {{ site_name|default:"EduFlow" }}. All rights reserved.</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Sidebar Toggle
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebarOverlay');
+        
+        if (sidebarToggle) {
+            sidebarToggle.addEventListener('click', function() {
+                sidebar.classList.toggle('show');
+                sidebarOverlay.classList.toggle('show');
+            });
+            
+            sidebarOverlay.addEventListener('click', function() {
+                sidebar.classList.remove('show');
+                sidebarOverlay.classList.remove('show');
+            });
+            
+            // Close sidebar when clicking on a link
+            const sidebarLinks = sidebar.querySelectorAll('.sidebar-nav-link, .sidebar-logout');
+            sidebarLinks.forEach(link => {
+                link.addEventListener('click', function() {
+                    sidebar.classList.remove('show');
+                    sidebarOverlay.classList.remove('show');
+                });
+            });
+        }
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

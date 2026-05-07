@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}Profile Settings - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">
+                        <i class="bi bi-person-gear"></i> Profile Settings
+                    </h4>
+                    {% if user.is_instructor %}
+                    <small class="text-muted">
+                        Updating your profile information will reset your verification status for admin review.
+                    </small>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    <!-- Verification Status Info -->
+                    {% if user.is_instructor %}
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="alert 
+                                {% if user.verification_status == 'verified' %}alert-success
+                                {% elif user.verification_status == 'action_required' %}alert-warning
+                                {% else %}alert-info{% endif %}">
+                                <div class="d-flex align-items-center">
+                                    <div class="flex-shrink-0">
+                                        {% if user.verification_status == 'verified' %}
+                                            <i class="bi bi-shield-check" style="font-size: 1.5rem;"></i>
+                                        {% elif user.verification_status == 'action_required' %}
+                                            <i class="bi bi-shield-exclamation" style="font-size: 1.5rem;"></i>
+                                        {% else %}
+                                            <i class="bi bi-shield" style="font-size: 1.5rem;"></i>
+                                        {% endif %}
+                                    </div>
+                                    <div class="flex-grow-1 ms-3">
+                                        <h6 class="mb-1">
+                                            Verification Status: 
+                                            <span class="badge 
+                                                {% if user.verification_status == 'verified' %}bg-success
+                                                {% elif user.verification_status == 'action_required' %}bg-warning
+                                                {% else %}bg-info{% endif %}">
+                                                {{ user.get_verification_status_display }}
+                                            </span>
+                                        </h6>
+                                        {% if user.verification_status == 'verified' %}
+                                            <small class="text-success">Your instructor profile is verified!</small>
+                                        {% elif user.verification_status == 'action_required' %}
+                                            <small class="text-warning">Please update your profile based on admin feedback.</small>
+                                        {% else %}
+                                            <small class="text-info">Your profile is under review by our admin team.</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Admin Feedback (if any) -->
+                    {% if user.admin_notes and user.verification_status == 'action_required' %}
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="alert alert-warning">
+                                <h6 class="mb-2">
+                                    <i class="bi bi-chat-left-text"></i> Admin Feedback:
+                                </h6>
+                                <div class="bg-light p-3 rounded">
+                                    {{ user.admin_notes|linebreaks }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Profile Form -->
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        
+                        <!-- Basic Information -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="first_name" class="form-label">First Name</label>
+                                <input type="text" class="form-control" id="first_name" name="first_name" 
+                                       value="{{ user.first_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="last_name" class="form-label">Last Name</label>
+                                <input type="text" class="form-control" id="last_name" name="last_name" 
+                                       value="{{ user.last_name }}" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       value="{{ user.email }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="phone_number" class="form-label">Phone Number</label>
+                                <input type="tel" class="form-control" id="phone_number" name="phone_number" 
+                                       value="{{ user.phone_number|default:'' }}" placeholder="Optional">
+                            </div>
+                        </div>
+
+                        <!-- Profile Picture -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <label for="profile_picture" class="form-label">Profile Picture</label>
+                                {% if user.profile_picture %}
+                                <div class="mb-2">
+                                    <img src="{{ user.profile_picture.url }}" alt="Current Profile Picture" 
+                                         class="rounded-circle" style="width: 80px; height: 80px; object-fit: cover;">
+                                    <small class="text-muted ms-2">Current profile picture</small>
+                                </div>
+                                {% endif %}
+                                <input type="file" class="form-control" id="profile_picture" name="profile_picture" 
+                                       accept="image/*">
+                                <small class="text-muted">Upload a new profile picture (optional)</small>
+                            </div>
+                        </div>
+
+                        <!-- Bio -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <label for="bio" class="form-label">
+                                    Biography
+                                    {% if user.is_instructor %}
+                                    <span class="text-danger">*</span>
+                                    {% endif %}
+                                </label>
+                                <textarea class="form-control" id="bio" name="bio" rows="5" 
+                                          placeholder="Tell us about yourself, your experience, and expertise..."
+                                          {% if user.is_instructor %}required{% endif %}>{{ user.bio|default:'' }}</textarea>
+                                {% if user.is_instructor %}
+                                <small class="text-muted">
+                                    A detailed biography is required for instructor verification. 
+                                    Include your educational background, professional experience, and teaching expertise.
+                                </small>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Submit Button -->
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between">
+                                    <a href="{% if user.is_instructor %}{% url 'instructor_dashboard' %}{% else %}{% url 'student_dashboard' %}{% endif %}" 
+                                       class="btn btn-outline-secondary">
+                                        <i class="bi bi-arrow-left"></i> Back to Dashboard
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check-circle"></i> 
+                                        {% if user.verification_status == 'action_required' %}
+                                            Update & Resubmit for Review
+                                        {% else %}
+                                            Save Changes
+                                        {% endif %}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

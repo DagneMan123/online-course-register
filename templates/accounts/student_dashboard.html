@@ -1,0 +1,731 @@
+{% extends 'base.html' %}
+
+{% block title %}Student Dashboard - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <!-- Breadcrumbs -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item active">
+                <i class="bi bi-house"></i> Dashboard
+            </li>
+        </ol>
+    </nav>
+
+    <!-- Unread Notifications Alert -->
+    {% if unread_notifications %}
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                <div class="d-flex align-items-start">
+                    <div class="flex-shrink-0">
+                        <i class="bi bi-bell-fill" style="font-size: 1.5rem;"></i>
+                    </div>
+                    <div class="flex-grow-1 ms-3">
+                        <h5 class="alert-heading mb-3">
+                            <i class="bi bi-bell"></i> You have {{ unread_notifications|length }} unread notification{{ unread_notifications|length|pluralize }}
+                        </h5>
+                        <div class="notification-list">
+                            {% for notification in unread_notifications|slice:":5" %}
+                            <div class="notification-item mb-2 pb-2 border-bottom">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <p class="mb-1">
+                                            <strong>{{ notification.title }}</strong>
+                                        </p>
+                                        <p class="mb-1 text-muted small">{{ notification.message }}</p>
+                                        <small class="text-muted">
+                                            <i class="bi bi-clock"></i> {{ notification.created_at|timesince }} ago
+                                        </small>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-secondary ms-2" 
+                                            onclick="markNotificationRead('{{ notification.id }}')">
+                                        <i class="bi bi-check"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% if unread_notifications|length > 5 %}
+                        <small class="text-muted d-block mt-2">
+                            ... and {{ unread_notifications|length|add:"-5" }} more notification{{ unread_notifications|length|add:"-5"|pluralize }}
+                        </small>
+                        {% endif %}
+                        <div class="d-flex gap-2 mt-3">
+                            <a href="{% url 'user_tickets' %}" class="btn btn-sm btn-info">
+                                <i class="bi bi-chat-left-text"></i> View Support Tickets
+                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="alert">
+                                <i class="bi bi-x-circle"></i> Dismiss
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Learning Analytics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title text-muted mb-1">Enrolled Courses</h6>
+                            <h2 class="mb-0">{{ total_enrolled }}</h2>
+                        </div>
+                        <div style="font-size: 2.5rem; color: #6366f1; opacity: 0.2;">
+                            <i class="bi bi-book"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title text-muted mb-1">In Progress</h6>
+                            <h2 class="mb-0">{{ in_progress }}</h2>
+                        </div>
+                        <div style="font-size: 2.5rem; color: #f59e0b; opacity: 0.2;">
+                            <i class="bi bi-hourglass-split"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title text-muted mb-1">Completed</h6>
+                            <h2 class="mb-0">{{ completed }}</h2>
+                        </div>
+                        <div style="font-size: 2.5rem; color: #10b981; opacity: 0.2;">
+                            <i class="bi bi-check-circle"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex align-items-center">
+                        <div class="flex-grow-1">
+                            <h6 class="card-title text-muted mb-1">Certificates</h6>
+                            <h2 class="mb-0">
+                                <a href="{% url 'student_certificates' %}" class="text-decoration-none">
+                                    {{ certificates_earned }}
+                                </a>
+                            </h2>
+                        </div>
+                        <div style="font-size: 2.5rem; color: #8b5cf6; opacity: 0.2;">
+                            <i class="bi bi-award"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Learning Section -->
+    {% if enrolled_courses %}
+    <div class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 class="mb-0">
+                <i class="bi bi-book"></i> My Learning
+            </h3>
+            <a href="{% url 'student_my_learning' %}" class="btn btn-sm btn-outline-primary">
+                View All <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+
+        <div class="row">
+            {% for enrollment in enrolled_courses|slice:":3" %}
+            <div class="col-md-6 col-lg-4 mb-4">
+                <div class="card h-100 border-0 shadow-sm course-card">
+                    <!-- Course Thumbnail -->
+                    <div class="position-relative" style="height: 200px; overflow: hidden;">
+                        {% if enrollment.course.thumbnail %}
+                            <img src="{{ enrollment.course.thumbnail.url }}" 
+                                 alt="{{ enrollment.course.title }}" 
+                                 class="course-thumbnail"
+                                 style="width: 100%; height: 100%; object-fit: cover;">
+                        {% else %}
+                            <div class="d-flex align-items-center justify-content-center h-100" 
+                                 style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);">
+                                <i class="bi bi-book-half" style="font-size: 3.5rem; color: rgba(255,255,255,0.3);"></i>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="card-body d-flex flex-column">
+                        <!-- Status Badge (Outside Thumbnail) -->
+                        <div class="mb-2">
+                            {% if enrollment.status == 'completed' %}
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle-fill"></i> Completed
+                                </span>
+                            {% elif enrollment.progress_percentage > 0 %}
+                                <span class="badge bg-warning">
+                                    <i class="bi bi-hourglass-split"></i> In Progress
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">
+                                    <i class="bi bi-bookmark"></i> Not Started
+                                </span>
+                            {% endif %}
+                        </div>
+                        <!-- Course Title -->
+                        <h5 class="card-title mb-2">{{ enrollment.course.title }}</h5>
+                        
+                        <!-- Course Description -->
+                        <p class="card-text text-muted small mb-3">
+                            {{ enrollment.course.description|truncatewords:15 }}
+                        </p>
+
+                        <!-- Course Metadata -->
+                        <div class="mb-3">
+                            <small class="text-muted d-block mb-1">
+                                <i class="bi bi-person"></i> {{ enrollment.course.instructor.get_full_name }}
+                            </small>
+                            <small class="text-muted d-block mb-1">
+                                <i class="bi bi-collection"></i> {{ enrollment.course.lessons.count }} lesson{{ enrollment.course.lessons.count|pluralize }}
+                            </small>
+                            <small class="text-muted d-block">
+                                <i class="bi bi-grid-3x3-gap"></i> {{ enrollment.course.content_breakdown_display }}
+                            </small>
+                        </div>
+
+                        <!-- Progress Bar with Percentage -->
+                        <div class="mb-3 mt-auto">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <small class="text-muted fw-semibold">Progress</small>
+                                <span class="badge bg-primary">{{ enrollment.progress_percentage }}%</span>
+                            </div>
+                            <div class="progress" style="height: 8px;">
+                                {% if enrollment.progress_percentage == 100 %}
+                                    <div class="progress-bar bg-success" role="progressbar" 
+                                         style="width: {{ enrollment.progress_percentage }}%"
+                                         aria-valuenow="{{ enrollment.progress_percentage }}" 
+                                         aria-valuemin="0" 
+                                         aria-valuemax="100"></div>
+                                {% else %}
+                                    <div class="progress-bar" role="progressbar" 
+                                         style="width: {{ enrollment.progress_percentage }}%"
+                                         aria-valuenow="{{ enrollment.progress_percentage }}" 
+                                         aria-valuemin="0" 
+                                         aria-valuemax="100"></div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- CTA Buttons - Dynamic based on completion and enrollment status -->
+                        {% if enrollment.status == 'completed' %}
+                            {% if enrollment.certificate %}
+                                <!-- Two buttons for completed courses with certificates -->
+                                <div class="d-grid gap-2">
+                                    <a href="{% url 'view_certificate' enrollment.certificate.id %}" 
+                                       class="btn btn-success">
+                                        <i class="bi bi-award-fill"></i> View Certificate
+                                    </a>
+                                    <a href="{% url 'course_detail' enrollment.course.slug %}" 
+                                       class="btn btn-outline-primary">
+                                        <i class="bi bi-arrow-clockwise"></i> Watch Again
+                                    </a>
+                                </div>
+                            {% else %}
+                                <!-- Single button for completed courses without certificates -->
+                                <a href="{% url 'course_detail' enrollment.course.slug %}" 
+                                   class="btn btn-success w-100">
+                                    <i class="bi bi-arrow-clockwise"></i> Review Course
+                                </a>
+                            {% endif %}
+                        {% elif enrollment.progress_percentage == 100 %}
+                            <a href="{% url 'course_detail' enrollment.course.slug %}" 
+                               class="btn btn-success w-100">
+                                <i class="bi bi-arrow-clockwise"></i> Review Course
+                            </a>
+                        {% else %}
+                            <a href="{% url 'course_detail' enrollment.course.slug %}" 
+                               class="btn btn-primary w-100">
+                                <i class="bi bi-play-circle-fill"></i> Continue Learning
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% else %}
+    <!-- Empty State - No Enrolled Courses -->
+    <div class="mb-5">
+        <h3 class="mb-4">
+            <i class="bi bi-book"></i> My Learning
+        </h3>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5">
+                <!-- Friendly Illustration -->
+                <div class="mb-4" style="font-size: 5rem; color: #e2e8f0;">
+                    <i class="bi bi-book"></i>
+                </div>
+                
+                <!-- Empty State Message -->
+                <h4 class="mb-3">Start Your Learning Journey!</h4>
+                <p class="text-muted mb-4" style="max-width: 500px; margin: 0 auto;">
+                    You haven't enrolled in any courses yet. Explore our course catalog and find the perfect course to begin your learning adventure.
+                </p>
+                
+                <!-- CTA Button -->
+                <a href="{% url 'student_course_catalog' %}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-compass"></i> Browse Course Catalog
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Course Discovery Section -->
+    <div>
+        <h3 class="mb-4">
+            <i class="bi bi-search"></i> Discover Courses
+        </h3>
+
+        <!-- Search and Filters -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input 
+                        type="text" 
+                        class="form-control border-start-0" 
+                        placeholder="Search courses..."
+                        id="searchInput"
+                        value="{{ search_query }}"
+                    >
+                </div>
+                {% if search_query %}
+                    <small class="text-muted d-block mt-2">
+                        Showing {{ results_count }} result{{ results_count|pluralize }} for "{{ search_query }}"
+                    </small>
+                {% endif %}
+            </div>
+
+            <div class="col-md-3">
+                <select class="form-select" id="categoryFilter">
+                    <option value="">All Categories</option>
+                    {% for category in categories %}
+                        <option value="{{ category.id }}" {% if category.id|stringformat:"s" == category_filter %}selected{% endif %}>
+                            {{ category.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <select class="form-select" id="sortBy">
+                    <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+                    <option value="highest_rated" {% if sort_by == 'highest_rated' %}selected{% endif %}>Highest Rated</option>
+                    <option value="price_low" {% if sort_by == 'price_low' %}selected{% endif %}>Price: Low to High</option>
+                    <option value="price_high" {% if sort_by == 'price_high' %}selected{% endif %}>Price: High to Low</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Courses Grid -->
+        {% if available_courses %}
+            <div class="row">
+                {% for course in available_courses %}
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100 border-0 shadow-sm course-card">
+                        <!-- Course Thumbnail -->
+                        <div class="position-relative" style="height: 200px; overflow: hidden;">
+                            {% if course.thumbnail %}
+                                <img src="{{ course.thumbnail.url }}" 
+                                     alt="{{ course.title }}" 
+                                     class="course-thumbnail"
+                                     style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <div class="d-flex align-items-center justify-content-center h-100" 
+                                     style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                                    <i class="bi bi-book-half" style="font-size: 3rem; color: rgba(255,255,255,0.3);"></i>
+                                </div>
+                            {% endif %}
+                            
+                            <!-- Wishlist Heart Icon (Top-Right Corner) -->
+                            <button class="btn btn-light wishlist-btn position-absolute" 
+                                    data-course-id="{{ course.id }}"
+                                    data-course-title="{{ course.title }}"
+                                    title="Add to wishlist"
+                                    style="top: 12px; right: 12px; border-radius: 50%; width: 40px; height: 40px; padding: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.15);">
+                                <i class="bi bi-heart wishlist-icon" style="font-size: 1.2rem;"></i>
+                            </button>
+                        </div>
+
+                        <div class="card-body">
+                            <h5 class="card-title">{{ course.title }}</h5>
+                            <p class="card-text text-muted small">{{ course.description|truncatewords:15 }}</p>
+
+                            <!-- Metadata -->
+                            <div class="mb-3">
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-person"></i> {{ course.instructor.get_full_name }}
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-collection"></i> {{ course.lessons.count }} lessons
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-grid-3x3-gap"></i> {{ course.content_breakdown_display }}
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-tag"></i> {{ course.category.name }}
+                                </small>
+                            </div>
+
+                            <!-- Rating -->
+                            <div class="mb-3">
+                                <small class="text-warning">
+                                    <i class="bi bi-star-fill"></i> 4.5 (0 reviews)
+                                </small>
+                            </div>
+
+                            <!-- CTA Button -->
+                            <a href="{% url 'course_detail' course.id %}" class="btn btn-primary btn-sm w-100">
+                                <i class="bi bi-eye"></i> View Course
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <!-- Empty State -->
+            <div class="text-center py-5">
+                <div style="font-size: 4rem; color: #cbd5e1; margin-bottom: 1rem;">
+                    <i class="bi bi-inbox"></i>
+                </div>
+                <h5 class="text-muted mb-2">No courses found</h5>
+                <p class="text-muted mb-4">Try adjusting your search or filters</p>
+                <a href="{% url 'student_course_catalog' %}" class="btn btn-primary">
+                    <i class="bi bi-compass"></i> Explore All Courses
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .course-card {
+        transition: all 0.3s ease;
+        overflow: hidden;
+    }
+
+    .course-card:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15) !important;
+    }
+
+    .course-thumbnail {
+        transition: transform 0.3s ease;
+    }
+
+    .course-card:hover .course-thumbnail {
+        transform: scale(1.05);
+    }
+
+    .breadcrumb {
+        background-color: transparent;
+        padding: 0;
+    }
+
+    .breadcrumb-item.active {
+        color: #6366f1;
+        font-weight: 600;
+    }
+
+    .progress {
+        border-radius: 10px;
+        background-color: #e2e8f0;
+    }
+
+    .progress-bar {
+        border-radius: 10px;
+        transition: width 0.6s ease;
+    }
+
+    .badge {
+        font-size: 0.75rem;
+        padding: 0.4rem 0.8rem;
+        font-weight: 600;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .card-title {
+        font-weight: 600;
+        color: #1e293b;
+        line-height: 1.4;
+    }
+
+    .btn {
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-success {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        border: none;
+    }
+
+    .btn-success:hover {
+        background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+        border: none;
+    }
+
+    .btn-outline-primary {
+        background: transparent;
+        border: 2px solid #6366f1;
+        color: #6366f1;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+
+    .btn-outline-primary:hover {
+        background: #6366f1;
+        border-color: #6366f1;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+
+    .d-grid.gap-2 {
+        gap: 0.5rem !important;
+    }
+
+    .d-grid.gap-2 .btn {
+        font-size: 0.9rem;
+        padding: 0.5rem 1rem;
+    }
+</style>
+
+<script>
+    // Mark notification as read via AJAX
+    function markNotificationRead(notificationId) {
+        fetch(`/instructor/notification/${notificationId}/read/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                              document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1],
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                'notification_id': notificationId
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Notification marked as read');
+                // Reload page to update notification count
+                location.reload();
+            }
+        })
+        .catch(error => {
+            console.error('Error marking notification as read:', error);
+        });
+    }
+
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('keyup', function(e) {
+        if (e.key === 'Enter') {
+            const searchQuery = this.value;
+            const categoryFilter = document.getElementById('categoryFilter').value;
+            const sortBy = document.getElementById('sortBy').value;
+            
+            let url = '{% url "student_dashboard" %}?search=' + encodeURIComponent(searchQuery);
+            if (categoryFilter) url += '&category=' + categoryFilter;
+            if (sortBy) url += '&sort=' + sortBy;
+            
+            window.location.href = url;
+        }
+    });
+
+    // Category filter
+    document.getElementById('categoryFilter').addEventListener('change', function() {
+        const searchQuery = document.getElementById('searchInput').value;
+        const categoryFilter = this.value;
+        const sortBy = document.getElementById('sortBy').value;
+        
+        let url = '{% url "student_dashboard" %}';
+        if (searchQuery) url += '?search=' + encodeURIComponent(searchQuery);
+        if (categoryFilter) url += (searchQuery ? '&' : '?') + 'category=' + categoryFilter;
+        if (sortBy) url += (searchQuery || categoryFilter ? '&' : '?') + 'sort=' + sortBy;
+        
+        window.location.href = url;
+    });
+
+    // Sort by
+    document.getElementById('sortBy').addEventListener('change', function() {
+        const searchQuery = document.getElementById('searchInput').value;
+        const categoryFilter = document.getElementById('categoryFilter').value;
+        const sortBy = this.value;
+        
+        let url = '{% url "student_dashboard" %}';
+        if (searchQuery) url += '?search=' + encodeURIComponent(searchQuery);
+        if (categoryFilter) url += (searchQuery ? '&' : '?') + 'category=' + categoryFilter;
+        if (sortBy) url += (searchQuery || categoryFilter ? '&' : '?') + 'sort=' + sortBy;
+        
+        window.location.href = url;
+    });
+    
+    // ============ WISHLIST FUNCTIONALITY ============
+    
+    // Get CSRF token
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                      document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+    
+    // Check wishlist status for all courses
+    document.querySelectorAll('.wishlist-btn').forEach(button => {
+        const courseId = button.dataset.courseId;
+        
+        // Check if course is in wishlist
+        fetch(`/wishlist/check/${courseId}/`, {
+            credentials: 'same-origin'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.in_wishlist) {
+                button.classList.add('in-wishlist');
+                button.classList.remove('btn-light');
+                button.classList.add('btn-danger');
+                button.title = 'Remove from wishlist';
+            }
+        })
+        .catch(error => console.error('Error checking wishlist:', error));
+    });
+    
+    // Handle wishlist button clicks (using toggle endpoint)
+    document.querySelectorAll('.wishlist-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const courseId = this.dataset.courseId;
+            const courseTitle = this.dataset.courseTitle;
+            const isInWishlist = this.classList.contains('in-wishlist');
+            
+            // Disable button during request
+            this.disabled = true;
+            
+            // Use toggle endpoint
+            const url = `/wishlist/toggle/${courseId}/`;
+            
+            // Send AJAX request
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken,
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'same-origin'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Toggle wishlist state based on response
+                    if (data.in_wishlist) {
+                        this.classList.add('in-wishlist');
+                        this.classList.remove('btn-light');
+                        this.classList.add('btn-danger');
+                        this.title = 'Remove from wishlist';
+                        
+                        // Add pulse animation
+                        this.classList.add('pulse');
+                        setTimeout(() => this.classList.remove('pulse'), 300);
+                    } else {
+                        this.classList.remove('in-wishlist');
+                        this.classList.remove('btn-danger');
+                        this.classList.add('btn-light');
+                        this.title = 'Add to wishlist';
+                    }
+                    
+                    // Show success message
+                    console.log(data.message);
+                } else {
+                    console.error(data.message || 'An error occurred');
+                }
+                
+                // Re-enable button
+                this.disabled = false;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                this.disabled = false;
+            });
+        });
+    });
+</script>
+
+<style>
+    .wishlist-btn {
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .wishlist-btn:hover {
+        transform: scale(1.1);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    
+    .wishlist-btn.in-wishlist {
+        background-color: #dc3545 !important;
+        border-color: #dc3545 !important;
+    }
+    
+    .wishlist-btn.in-wishlist .wishlist-icon {
+        color: white !important;
+    }
+    
+    .wishlist-icon {
+        transition: all 0.3s ease;
+        color: #dc3545;
+        font-size: 1.2rem;
+    }
+    
+    .wishlist-btn.in-wishlist .wishlist-icon::before {
+        content: "\f415"; /* bi-heart-fill */
+    }
+    
+    /* Pulse animation when added */
+    @keyframes pulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+    }
+    
+    .wishlist-btn.pulse {
+        animation: pulse 0.3s ease;
+    }
+</script>
+{% endblock %}

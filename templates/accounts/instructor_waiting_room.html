@@ -1,0 +1,250 @@
+{% extends 'base.html' %}
+
+{% block title %}Account Verification Pending - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <!-- Main Waiting Room Card -->
+            <div class="card border-warning">
+                <div class="card-header bg-warning text-dark">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-hourglass-split me-2" style="font-size: 1.5rem;"></i>
+                        <h4 class="mb-0">Account Verification Pending</h4>
+                    </div>
+                </div>
+                <div class="card-body text-center py-5">
+                    <!-- Status Icon -->
+                    <div class="mb-4">
+                        {% if user.verification_status == 'pending' %}
+                            <i class="bi bi-clock-history text-warning" style="font-size: 4rem;"></i>
+                        {% elif user.verification_status == 'action_required' %}
+                            <i class="bi bi-exclamation-triangle text-danger" style="font-size: 4rem;"></i>
+                        {% else %}
+                            <i class="bi bi-hourglass-split text-info" style="font-size: 4rem;"></i>
+                        {% endif %}
+                    </div>
+
+                    <!-- Status Message -->
+                    <h2 class="mb-3">
+                        {% if user.verification_status == 'pending' %}
+                            Under Review
+                        {% elif user.verification_status == 'action_required' %}
+                            Action Required
+                        {% else %}
+                            Verification Pending
+                        {% endif %}
+                    </h2>
+
+                    <p class="lead mb-4">
+                        {% if user.verification_status == 'pending' %}
+                            Your instructor application is currently being reviewed by our admin team.
+                        {% elif user.verification_status == 'action_required' %}
+                            Your application needs updates before it can be approved.
+                        {% else %}
+                            Your instructor account is awaiting verification.
+                        {% endif %}
+                    </p>
+
+                    <!-- Admin Feedback (if any) -->
+                    {% if user.admin_notes and user.verification_status == 'action_required' %}
+                    <div class="alert alert-warning text-start mb-4">
+                        <h6 class="mb-2">
+                            <i class="bi bi-chat-left-text"></i> Admin Feedback:
+                        </h6>
+                        <div class="bg-light p-3 rounded">
+                            {{ user.admin_notes|linebreaks }}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex gap-3 justify-content-center mb-4">
+                        {% if user.verification_status == 'action_required' %}
+                            <a href="{% url 'profile_settings' %}" class="btn btn-warning btn-lg">
+                                <i class="bi bi-pencil-square"></i> Update Profile & Resubmit
+                            </a>
+                        {% endif %}
+                        
+                        <a href="{% url 'profile_settings' %}" class="btn btn-outline-primary">
+                            <i class="bi bi-person-gear"></i> View Profile
+                        </a>
+                        
+                        <a href="{% url 'logout' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-box-arrow-right"></i> Logout
+                        </a>
+                    </div>
+
+                    <!-- Status Timeline -->
+                    <div class="row mt-5">
+                        <div class="col-12">
+                            <h5 class="mb-3">Verification Process</h5>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <!-- Step 1: Application Submitted -->
+                                <div class="text-center">
+                                    <div class="bg-success rounded-circle d-inline-flex align-items-center justify-content-center mb-2" 
+                                         style="width: 40px; height: 40px;">
+                                        <i class="bi bi-check text-white"></i>
+                                    </div>
+                                    <br><small class="text-success"><strong>Application Submitted</strong></small>
+                                    <br><small class="text-muted">{{ user.created_at|date:"M d, Y" }}</small>
+                                </div>
+
+                                <!-- Progress Line -->
+                                <div class="flex-grow-1 mx-3">
+                                    <hr class="{% if user.verification_status == 'pending' %}border-warning{% elif user.verification_status == 'action_required' %}border-danger{% else %}border-secondary{% endif %}" 
+                                        style="height: 3px;">
+                                </div>
+
+                                <!-- Step 2: Under Review -->
+                                <div class="text-center">
+                                    <div class="{% if user.verification_status == 'pending' %}bg-warning{% elif user.verification_status == 'action_required' %}bg-danger{% else %}bg-secondary{% endif %} rounded-circle d-inline-flex align-items-center justify-content-center mb-2" 
+                                         style="width: 40px; height: 40px;">
+                                        {% if user.verification_status == 'pending' %}
+                                            <i class="bi bi-clock text-white"></i>
+                                        {% elif user.verification_status == 'action_required' %}
+                                            <i class="bi bi-exclamation text-white"></i>
+                                        {% else %}
+                                            <i class="bi bi-hourglass text-white"></i>
+                                        {% endif %}
+                                    </div>
+                                    <br><small class="{% if user.verification_status == 'pending' %}text-warning{% elif user.verification_status == 'action_required' %}text-danger{% else %}text-secondary{% endif %}">
+                                        <strong>
+                                            {% if user.verification_status == 'pending' %}
+                                                Under Review
+                                            {% elif user.verification_status == 'action_required' %}
+                                                Action Required
+                                            {% else %}
+                                                Pending Review
+                                            {% endif %}
+                                        </strong>
+                                    </small>
+                                    <br><small class="text-muted">Current Status</small>
+                                </div>
+
+                                <!-- Progress Line -->
+                                <div class="flex-grow-1 mx-3">
+                                    <hr class="border-secondary" style="height: 3px;">
+                                </div>
+
+                                <!-- Step 3: Approved -->
+                                <div class="text-center">
+                                    <div class="bg-secondary rounded-circle d-inline-flex align-items-center justify-content-center mb-2" 
+                                         style="width: 40px; height: 40px;">
+                                        <i class="bi bi-shield-check text-white"></i>
+                                    </div>
+                                    <br><small class="text-secondary"><strong>Approved</strong></small>
+                                    <br><small class="text-muted">Pending</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Information Cards -->
+            <div class="row mt-4">
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6 class="card-title">
+                                <i class="bi bi-info-circle text-info"></i> What happens next?
+                            </h6>
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2">
+                                    <i class="bi bi-check-circle text-success me-2"></i>
+                                    Our admin team will review your profile
+                                </li>
+                                <li class="mb-2">
+                                    <i class="bi bi-check-circle text-success me-2"></i>
+                                    You'll receive email notification of approval
+                                </li>
+                                <li class="mb-2">
+                                    <i class="bi bi-check-circle text-success me-2"></i>
+                                    Full access to create courses and lessons
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h6 class="card-title">
+                                <i class="bi bi-clock text-warning"></i> Typical Review Time
+                            </h6>
+                            <p class="mb-2">
+                                <strong>1-2 business days</strong> for most applications
+                            </p>
+                            <p class="mb-0 text-muted">
+                                We review applications carefully to maintain the quality of our platform.
+                                Thank you for your patience!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blocked Actions Notice -->
+            <div class="alert alert-info mt-4">
+                <h6 class="mb-2">
+                    <i class="bi bi-shield-lock"></i> Temporarily Restricted Actions
+                </h6>
+                <p class="mb-2">While your account is under review, the following actions are temporarily unavailable:</p>
+                <ul class="mb-0">
+                    <li>Creating new courses</li>
+                    <li>Adding lessons to courses</li>
+                    <li>Publishing course content</li>
+                    <li>Managing course settings</li>
+                </ul>
+                <small class="text-muted">These features will be automatically enabled once your account is verified.</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Custom styling for waiting room */
+.card.border-warning {
+    border-width: 2px;
+}
+
+.card-header.bg-warning {
+    border-bottom: 2px solid #ffc107;
+}
+
+.progress-step {
+    transition: all 0.3s ease;
+}
+
+.progress-step.active {
+    transform: scale(1.1);
+}
+
+.alert {
+    border-left: 4px solid;
+}
+
+.alert-warning {
+    border-left-color: #ffc107;
+}
+
+.alert-info {
+    border-left-color: #17a2b8;
+}
+
+/* Animation for status icon */
+@keyframes pulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+.bi-clock-history,
+.bi-exclamation-triangle,
+.bi-hourglass-split {
+    animation: pulse 2s infinite;
+}
+</style>
+{% endblock %}

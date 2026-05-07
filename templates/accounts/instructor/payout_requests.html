@@ -1,0 +1,253 @@
+{% extends 'base.html' %}
+
+{% block title %}Payout Requests - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-cash-coin"></i> Payout Requests
+            </h1>
+            <p class="text-muted">Manage your payout requests and earnings</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-instructor">
+                <i class="bi bi-person"></i> Instructor
+            </span>
+        </div>
+    </div>
+
+    <!-- Financial Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-cash-coin" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">${{ total_revenue|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Total Revenue</p>
+                    <small class="text-muted">From all courses</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-check2-all" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">${{ paid_payouts|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Already Paid</p>
+                    <small class="text-muted">Completed payouts</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-hourglass-split" style="font-size: 2rem; color: var(--warning-color);"></i>
+                    <h3 class="mt-2">${{ approved_payouts|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Approved (Pending)</p>
+                    <small class="text-muted">Awaiting processing</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center border-success">
+                <div class="card-body">
+                    <i class="bi bi-wallet2" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">${{ available_balance|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Available Balance</p>
+                    <small class="text-muted">Ready to request</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Request New Payout -->
+    {% if available_balance > 0 %}
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-plus-circle"></i> Request New Payout
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="post" action="{% url 'request_payout' %}">
+                {% csrf_token %}
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="amount" class="form-label">Payout Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="0.01" max="{{ available_balance }}" placeholder="0.00" required>
+                        </div>
+                        <small class="text-muted">Maximum available: ${{ available_balance|floatformat:2 }}</small>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="bank_account_last_four" class="form-label">Bank Account (Last 4 Digits)</label>
+                        <input type="text" class="form-control" id="bank_account_last_four" name="bank_account_last_four" placeholder="e.g., 1234" maxlength="4">
+                        <small class="text-muted">For reference only</small>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">
+                    <i class="bi bi-check-circle"></i> Submit Payout Request
+                </button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="alert alert-info mb-4">
+        <i class="bi bi-info-circle"></i> <strong>No Available Balance</strong> - You don't have any available funds to request a payout at this time.
+    </div>
+    {% endif %}
+
+    <!-- Payout Requests Status Summary -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Pending</h6>
+                    <h3 class="mb-0">{{ pending_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Approved</h6>
+                    <h3 class="mb-0">{{ approved_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Paid</h6>
+                    <h3 class="mb-0">{{ paid_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Rejected</h6>
+                    <h3 class="mb-0">{{ rejected_count }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payout Requests History -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-list-check"></i> Payout Request History
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if payout_requests %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Requested</th>
+                                <th>Reviewed</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for payout in payout_requests %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-success" style="font-size: 1rem;">
+                                            ${{ payout.amount|floatformat:2 }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if payout.status == 'pending' %}
+                                            <span class="badge bg-warning">
+                                                <i class="bi bi-hourglass-split"></i> Pending Review
+                                            </span>
+                                        {% elif payout.status == 'approved' %}
+                                            <span class="badge bg-info">
+                                                <i class="bi bi-check-circle"></i> Approved
+                                            </span>
+                                        {% elif payout.status == 'paid' %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check2-all"></i> Paid
+                                            </span>
+                                        {% elif payout.status == 'rejected' %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-x-circle"></i> Rejected
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ payout.requested_at|date:"M d, Y" }}</span><br>
+                                        <small class="text-muted">{{ payout.requested_at|timesince }} ago</small>
+                                    </td>
+                                    <td>
+                                        {% if payout.reviewed_at %}
+                                            <span class="text-muted">{{ payout.reviewed_at|date:"M d, Y" }}</span><br>
+                                            <small class="text-muted">by {{ payout.reviewed_by.get_full_name|default:payout.reviewed_by.username }}</small>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if payout.notes %}
+                                            <small class="text-muted">{{ payout.notes|truncatewords:10 }}</small>
+                                            {% if payout.notes|length > 50 %}
+                                                <button class="btn btn-sm btn-link p-0" data-bs-toggle="modal" data-bs-target="#notesModal{{ payout.id }}">
+                                                    View More
+                                                </button>
+                                                <!-- Notes Modal -->
+                                                <div class="modal fade" id="notesModal{{ payout.id }}" tabindex="-1">
+                                                    <div class="modal-dialog">
+                                                        <div class="modal-content">
+                                                            <div class="modal-header">
+                                                                <h5 class="modal-title">Payout Notes</h5>
+                                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                            </div>
+                                                            <div class="modal-body">
+                                                                <p>{{ payout.notes }}</p>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #6c757d; opacity: 0.5;"></i>
+                    <h5 class="mt-3 text-muted">No Payout Requests Yet</h5>
+                    <p class="text-muted">You haven't submitted any payout requests yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Information Box -->
+    <div class="alert alert-info mt-4">
+        <h6 class="alert-heading">
+            <i class="bi bi-info-circle"></i> How Payouts Work
+        </h6>
+        <ul class="mb-0">
+            <li>Your revenue is calculated from completed student enrollments in your paid courses.</li>
+            <li>Submit a payout request for any amount up to your available balance.</li>
+            <li>Admin will review and approve your request within 2-3 business days.</li>
+            <li>Once approved, your payout will be processed to your registered bank account.</li>
+            <li>You can track the status of all your payout requests on this page.</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,1364 @@
+{% extends 'base.html' %}
+{% load moderation_extras %}
+
+{% block title %}Content Moderation - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-shield-check"></i> Content Moderation
+            </h1>
+            <p class="text-muted">Review and moderate course content for quality and compliance</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-admin">
+                <i class="bi bi-shield-lock"></i> Administrator
+            </span>
+        </div>
+    </div>
+
+    <!-- Compact Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-book text-primary" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ total_courses }}</h4>
+                    <small class="text-muted">Total</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-flag text-warning" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ flagged_courses }}</h4>
+                    <small class="text-muted">Flagged</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-eye-slash text-danger" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ hidden_courses }}</h4>
+                    <small class="text-muted">Hidden</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-clock text-info" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ pending_review }}</h4>
+                    <small class="text-muted">Pending</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-funnel text-secondary" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ courses.paginator.count }}</h4>
+                    <small class="text-muted">Filtered</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 col-sm-4 col-6">
+            <div class="card text-center compact-card">
+                <div class="card-body py-3">
+                    <i class="bi bi-file-earmark-text text-success" style="font-size: 1.5rem;"></i>
+                    <h4 class="mt-1 mb-0">{{ courses.number }}</h4>
+                    <small class="text-muted">Page {{ courses.number }} of {{ courses.paginator.num_pages }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compact Filters & Search -->
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label for="search" class="form-label small mb-1">Search</label>
+                    <input type="text" name="search" id="search" class="form-control form-control-sm" 
+                           placeholder="Course title, instructor, email..." 
+                           value="{{ current_search }}">
+                </div>
+                <div class="col-md-2">
+                    <label for="status" class="form-label small mb-1">Status</label>
+                    <select name="status" id="status" class="form-select form-select-sm">
+                        <option value="">All Statuses</option>
+                        {% for status_display, status_name in status_options %}
+                            <option value="{{ status_display }}" {% if current_status_filter == status_display %}selected{% endif %}>
+                                {{ status_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="sort" class="form-label small mb-1">Sort By</label>
+                    <select name="sort" id="sort" class="form-select form-select-sm">
+                        {% for sort_code, sort_name in sort_options %}
+                            <option value="{{ sort_code }}" {% if current_sort == sort_code %}selected{% endif %}>
+                                {{ sort_name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-search"></i> Filter
+                    </button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{% url 'admin_moderation' %}" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-clockwise"></i> Reset
+                    </a>
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-outline-info btn-sm w-100" onclick="toggleAutoRefresh()">
+                        <i class="bi bi-arrow-repeat" id="refresh-icon"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Migration Notice -->
+    {% if not moderation_table_exists %}
+    <div class="alert alert-warning alert-dismissible fade show py-2" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <div class="flex-grow-1">
+                <strong>Database Migration Required:</strong> Run <code>python manage.py migrate</code> to enable full moderation features.
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- Recent Activity Alert (Compact) -->
+    {% if recent_flags %}
+    <div class="alert alert-info alert-dismissible fade show py-2" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-info-circle-fill me-2"></i>
+            <div class="flex-grow-1">
+                <strong>{{ recent_flags|length }} recent action{{ recent_flags|length|pluralize }}:</strong> 
+                {{ recent_flags.0.course.title }} - {{ recent_flags.0.get_action_type_display }}
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- Courses Table with Sticky Header -->
+    <div class="card">
+        <div class="card-header py-2">
+            <div class="d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="bi bi-list-ul"></i> Course Moderation
+                    {% if courses %}
+                        <span class="badge bg-primary ms-2">{{ courses.paginator.count }} course{{ courses.paginator.count|pluralize }}</span>
+                    {% endif %}
+                </h6>
+                <div class="d-flex gap-2 align-items-center">
+                    <!-- Bulk Actions Dropdown -->
+                    <div class="dropdown" id="bulk-actions-dropdown" style="display: none;">
+                        <button class="btn btn-outline-primary btn-sm dropdown-toggle" type="button" 
+                                id="bulkActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-gear"></i> Bulk Actions (<span id="selected-count">0</span>)
+                        </button>
+                        <ul class="dropdown-menu" aria-labelledby="bulkActionsDropdown">
+                            <li>
+                                <a class="dropdown-item text-primary" href="#" onclick="bulkToggleFlags()">
+                                    <i class="bi bi-arrow-repeat"></i> Toggle Flags (Flag/Resolve)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item text-warning" href="#" onclick="bulkFlag()">
+                                    <i class="bi bi-flag"></i> Flag Selected Courses
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item text-danger" href="#" onclick="bulkHide()">
+                                    <i class="bi bi-eye-slash"></i> Hide Selected Courses
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <a class="dropdown-item text-danger" href="#" onclick="bulkDelete()">
+                                    <i class="bi bi-trash"></i> Delete Selected Courses
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <!-- Select All Button -->
+                    <button class="btn btn-outline-secondary btn-sm" onclick="selectAllVisible()">
+                        <i class="bi bi-check-square"></i> Select All
+                    </button>
+                    
+                    <!-- Clear Selection Button -->
+                    <button class="btn btn-outline-secondary btn-sm" onclick="clearSelection()" 
+                            id="clear-selection-btn" style="display: none;">
+                        <i class="bi bi-x-square"></i> Clear
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="table-container">
+            {% if courses %}
+                <table class="table table-hover table-sm mb-0 compact-table">
+                    <thead class="table-light sticky-header">
+                        <tr>
+                            <th style="width: 40px;">
+                                <input type="checkbox" id="select-all" onchange="toggleAllCheckboxes()">
+                            </th>
+                            <th style="width: 35%;">Course</th>
+                            <th style="width: 20%;">Instructor</th>
+                            <th style="width: 10%;">Status</th>
+                            <th style="width: 8%;">Flags</th>
+                            <th style="width: 12%;">Created</th>
+                            <th style="width: 15%;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for course in courses %}
+                            <tr class="course-row">
+                                <td>
+                                    <input type="checkbox" class="course-checkbox" value="{{ course.id }}">
+                                </td>
+                                <td>
+                                    <div class="course-info">
+                                        <div class="course-title">
+                                            {% if current_search %}
+                                                {{ course.title|highlight_search:current_search }}
+                                            {% else %}
+                                                {{ course.title }}
+                                            {% endif %}
+                                        </div>
+                                        {% if course.description %}
+                                            <div class="course-desc">
+                                                {% if current_search %}
+                                                    {{ course.description|truncatewords:8|highlight_search:current_search }}
+                                                {% else %}
+                                                    {{ course.description|truncatewords:8 }}
+                                                {% endif %}
+                                            </div>
+                                        {% endif %}
+                                        {% if course.category %}
+                                            <span class="badge bg-light text-dark category-badge">
+                                                <i class="bi bi-tag"></i> {{ course.category.name }}
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="instructor-info">
+                                        <div class="instructor-name">{{ course.instructor.get_full_name|default:course.instructor.username }}</div>
+                                        <div class="instructor-email">{{ course.instructor.email }}</div>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% comment %}
+                                    Dynamic Status Logic:
+                                    1. If course has flags (flag_count > 0), show "Flagged" regardless of database status
+                                    2. Otherwise, show the actual database status
+                                    This provides immediate visual cue for courses needing review
+                                    {% endcomment %}
+                                    
+                                    {% if course.flag_count > 0 %}
+                                        <!-- Override: Show Flagged status if course has any flags -->
+                                        <span class="badge bg-warning status-badge flagged-override" 
+                                              title="This course has {{ course.flag_count }} active flag{{ course.flag_count|pluralize }} and needs review">
+                                            <i class="bi bi-flag-fill"></i> Flagged
+                                            <small class="flag-indicator">({{ course.flag_count }})</small>
+                                        </span>
+                                    {% elif course.status == 'published' %}
+                                        <span class="badge bg-success status-badge">
+                                            <i class="bi bi-eye"></i> Published
+                                        </span>
+                                    {% elif course.status == 'draft' %}
+                                        <span class="badge bg-warning status-badge">
+                                            <i class="bi bi-pencil"></i> Draft
+                                        </span>
+                                    {% elif course.status == 'flagged' %}
+                                        <span class="badge bg-warning status-badge">
+                                            <i class="bi bi-flag"></i> Flagged
+                                        </span>
+                                    {% elif course.status == 'hidden' %}
+                                        <span class="badge bg-danger status-badge">
+                                            <i class="bi bi-eye-slash"></i> Hidden
+                                        </span>
+                                    {% elif course.status == 'pending_review' %}
+                                        <span class="badge bg-info status-badge">
+                                            <i class="bi bi-clock"></i> Pending
+                                        </span>
+                                    {% elif course.status == 'archived' %}
+                                        <span class="badge bg-secondary status-badge">
+                                            <i class="bi bi-archive"></i> Archived
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if course.flag_count > 0 %}
+                                        <button class="badge bg-warning flag-badge clickable-flag" 
+                                                onclick="showFlagHistory({{ course.id }}, '{{ course.title|escapejs }}')"
+                                                title="Click to view flag history">
+                                            {{ course.flag_count }}
+                                        </button>
+                                    {% elif moderation_table_exists %}
+                                        <span class="text-muted">-</span>
+                                    {% else %}
+                                        <span class="badge bg-info flag-badge">?</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="date-info">
+                                        <div class="date-main">{{ course.created_at|date:"M d" }}</div>
+                                        <div class="date-sub">{{ course.created_at|timesince|truncatewords:1 }} ago</div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="btn-group-sm action-buttons" role="group">
+                                        <!-- View Button -->
+                                        <a href="{% url 'course_detail_by_id' course.id %}" 
+                                           class="btn btn-outline-primary btn-xs" 
+                                           title="View Course"
+                                           target="_blank">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        
+                                        <!-- Flag/Resolve Toggle Button -->
+                                        {% if course.flag_count > 0 %}
+                                            <!-- Resolve Button for Flagged Courses -->
+                                            <form method="post" 
+                                                  action="{% url 'resolve_course_flags' course.id %}" 
+                                                  style="display: inline;"
+                                                  onsubmit="return confirm('Resolve all flags for {{ course.title }}? This will clear all moderation flags and mark the course as approved.');">
+                                                {% csrf_token %}
+                                                <button type="submit" 
+                                                        class="btn btn-success btn-xs flag-toggle-btn" 
+                                                        title="Resolve Flags - Clear all moderation flags">
+                                                    <i class="bi bi-check-circle"></i>
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <!-- Flag Button for Non-Flagged Courses -->
+                                            <button type="button" 
+                                                    class="btn btn-warning btn-xs flag-toggle-btn" 
+                                                    title="Flag Course"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#flagModal"
+                                                    data-course-id="{{ course.id }}"
+                                                    data-course-title="{{ course.title }}">
+                                                <i class="bi bi-flag"></i>
+                                            </button>
+                                        {% endif %}
+                                        
+                                        <!-- Hide/Unhide Button -->
+                                        {% if course.status == 'hidden' %}
+                                            <form method="post" 
+                                                  action="{% url 'unhide_course' course.id %}" 
+                                                  style="display: inline;"
+                                                  onsubmit="return confirm('Restore {{ course.title }}?');">
+                                                {% csrf_token %}
+                                                <button type="submit" 
+                                                        class="btn btn-success btn-xs" 
+                                                        title="Restore Course">
+                                                    <i class="bi bi-eye"></i>
+                                                </button>
+                                            </form>
+                                        {% else %}
+                                            <button type="button" 
+                                                    class="btn btn-danger btn-xs" 
+                                                    title="Hide Course"
+                                                    data-bs-toggle="modal" 
+                                                    data-bs-target="#hideModal"
+                                                    data-course-id="{{ course.id }}"
+                                                    data-course-title="{{ course.title }}">
+                                                <i class="bi bi-eye-slash"></i>
+                                            </button>
+                                        {% endif %}
+                                        
+                                        <!-- Delete Button -->
+                                        <form method="post" 
+                                              action="{% url 'delete_course_admin' course.id %}" 
+                                              style="display: inline;"
+                                              onsubmit="return confirm('PERMANENTLY DELETE {{ course.title }}?');">
+                                            {% csrf_token %}
+                                            <button type="submit" 
+                                                    class="btn btn-outline-danger btn-xs" 
+                                                    title="Delete Course">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <!-- Professional Numbered Pagination -->
+                {% if courses.has_other_pages %}
+                    <div class="card-footer py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="pagination-info">
+                                <small class="text-muted">
+                                    Showing {{ courses.start_index }}-{{ courses.end_index }} of {{ courses.paginator.count }} courses
+                                </small>
+                            </div>
+                            <nav aria-label="Course moderation pagination">
+                                <ul class="pagination pagination-sm mb-0">
+                                    <!-- Previous Button -->
+                                    {% if courses.has_previous %}
+                                        <li class="page-item">
+                                            <a class="page-link" 
+                                               href="?page={{ courses.previous_page_number }}{% if current_status_filter %}&status={{ current_status_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
+                                               onclick="scrollToTop()">
+                                                <i class="bi bi-chevron-left"></i> Previous
+                                            </a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item disabled">
+                                            <span class="page-link">
+                                                <i class="bi bi-chevron-left"></i> Previous
+                                            </span>
+                                        </li>
+                                    {% endif %}
+
+                                    <!-- Page Numbers -->
+                                    {% for page_num in courses.paginator.page_range %}
+                                        {% if page_num == courses.number %}
+                                            <!-- Active Page -->
+                                            <li class="page-item active">
+                                                <span class="page-link page-link-active">
+                                                    {{ page_num }}
+                                                </span>
+                                            </li>
+                                        {% elif page_num > courses.number|add:'-3' and page_num < courses.number|add:'3' %}
+                                            <!-- Nearby Pages -->
+                                            <li class="page-item">
+                                                <a class="page-link" 
+                                                   href="?page={{ page_num }}{% if current_status_filter %}&status={{ current_status_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
+                                                   onclick="scrollToTop()">
+                                                    {{ page_num }}
+                                                </a>
+                                            </li>
+                                        {% elif page_num == 1 %}
+                                            <!-- Always show first page -->
+                                            <li class="page-item">
+                                                <a class="page-link" 
+                                                   href="?page=1{% if current_status_filter %}&status={{ current_status_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
+                                                   onclick="scrollToTop()">
+                                                    1
+                                                </a>
+                                            </li>
+                                            {% if courses.number > 4 %}
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            {% endif %}
+                                        {% elif page_num == courses.paginator.num_pages %}
+                                            <!-- Always show last page -->
+                                            {% if courses.number < courses.paginator.num_pages|add:'-3' %}
+                                                <li class="page-item disabled">
+                                                    <span class="page-link">...</span>
+                                                </li>
+                                            {% endif %}
+                                            <li class="page-item">
+                                                <a class="page-link" 
+                                                   href="?page={{ courses.paginator.num_pages }}{% if current_status_filter %}&status={{ current_status_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
+                                                   onclick="scrollToTop()">
+                                                    {{ courses.paginator.num_pages }}
+                                                </a>
+                                            </li>
+                                        {% endif %}
+                                    {% endfor %}
+
+                                    <!-- Next Button -->
+                                    {% if courses.has_next %}
+                                        <li class="page-item">
+                                            <a class="page-link" 
+                                               href="?page={{ courses.next_page_number }}{% if current_status_filter %}&status={{ current_status_filter }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
+                                               onclick="scrollToTop()">
+                                                Next <i class="bi bi-chevron-right"></i>
+                                            </a>
+                                        </li>
+                                    {% else %}
+                                        <li class="page-item disabled">
+                                            <span class="page-link">
+                                                Next <i class="bi bi-chevron-right"></i>
+                                            </span>
+                                        </li>
+                                    {% endif %}
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-shield-check-fill" style="font-size: 4rem; color: #28a745; opacity: 0.8;"></i>
+                    <h4 class="mt-3 text-success">All Courses Reviewed</h4>
+                    {% if current_search or current_status_filter %}
+                        <p class="text-muted">No courses match your current filters.</p>
+                        <a href="{% url 'admin_moderation' %}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-arrow-clockwise"></i> Clear Filters
+                        </a>
+                    {% else %}
+                        <p class="text-muted">All courses are currently reviewed and safe.</p>
+                        <p class="text-muted small">Great job maintaining content quality!</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Flag History Modal -->
+<div class="modal fade" id="flagHistoryModal" tabindex="-1" aria-labelledby="flagHistoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="flagHistoryModalLabel">
+                    <i class="bi bi-flag-fill text-warning"></i> Flag History
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <h6 class="text-muted">Course: <span id="flagHistoryCourseTitle" class="text-dark"></span></h6>
+                </div>
+                
+                <div id="flagHistoryContent">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-2 text-muted">Loading flag history...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Actions Confirmation Modal -->
+<div class="modal fade" id="bulkActionModal" tabindex="-1" aria-labelledby="bulkActionModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkActionModalLabel">
+                    <i class="bi bi-exclamation-triangle text-warning"></i> Confirm Bulk Action
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="bulkActionContent">
+                    <!-- Content will be populated by JavaScript -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmBulkAction">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="flagModal" tabindex="-1" aria-labelledby="flagModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="flagModalLabel">
+                    <i class="bi bi-flag"></i> Flag Course for Review
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="flagForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="flagReason" class="form-label">Reason for Flagging</label>
+                        <select class="form-select" id="flagReason" name="reason" required>
+                            <option value="">Select a reason...</option>
+                            {% for reason_code, reason_name in flag_reasons %}
+                                <option value="{{ reason_code }}">{{ reason_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="flagNotes" class="form-label">Additional Notes (Optional)</label>
+                        <textarea class="form-control" id="flagNotes" name="notes" rows="3" 
+                                  placeholder="Provide additional details about the issue..."></textarea>
+                    </div>
+                    <div class="alert alert-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Course:</strong> <span id="flagCourseTitle"></span>
+                        <br>
+                        This course will be flagged for administrative review.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-flag"></i> Flag Course
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Hide Course Modal -->
+<div class="modal fade" id="hideModal" tabindex="-1" aria-labelledby="hideModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="hideModalLabel">
+                    <i class="bi bi-eye-slash"></i> Hide Course from Students
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="post" id="hideForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="hideReason" class="form-label">Reason for Hiding</label>
+                        <select class="form-select" id="hideReason" name="reason" required>
+                            <option value="">Select a reason...</option>
+                            {% for reason_code, reason_name in flag_reasons %}
+                                <option value="{{ reason_code }}">{{ reason_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="hideNotes" class="form-label">Notes for Instructor</label>
+                        <textarea class="form-control" id="hideNotes" name="notes" rows="3" 
+                                  placeholder="Explain what needs to be fixed before the course can be restored..." required></textarea>
+                    </div>
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i>
+                        <strong>Course:</strong> <span id="hideCourseTitle"></span>
+                        <br>
+                        This course will be hidden from students until the issues are resolved.
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-eye-slash"></i> Hide Course
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Enhanced JavaScript for improved moderation interface
+document.addEventListener('DOMContentLoaded', function() {
+    const flagModal = document.getElementById('flagModal');
+    const hideModal = document.getElementById('hideModal');
+    
+    // Auto-refresh functionality
+    let autoRefreshInterval;
+    let isAutoRefreshEnabled = false;
+    
+    // Handle flag modal
+    flagModal.addEventListener('show.bs.modal', function(event) {
+        const button = event.relatedTarget;
+        const courseId = button.getAttribute('data-course-id');
+        const courseTitle = button.getAttribute('data-course-title');
+        
+        const form = document.getElementById('flagForm');
+        const titleSpan = document.getElementById('flagCourseTitle');
+        
+        form.action = `/admin/course/${courseId}/flag/`;
+        titleSpan.textContent = courseTitle;
+    });
+    
+    // Handle hide modal
+    hideModal.addEventListener('show.bs.modal', function(event) {
+        const button = event.relatedTarget;
+        const courseId = button.getAttribute('data-course-id');
+        const courseTitle = button.getAttribute('data-course-title');
+        
+        const form = document.getElementById('hideForm');
+        const titleSpan = document.getElementById('hideCourseTitle');
+        
+        form.action = `/admin/course/${courseId}/hide/`;
+        titleSpan.textContent = courseTitle;
+    });
+    
+    // Checkbox functionality
+    window.toggleAllCheckboxes = function() {
+        const selectAll = document.getElementById('select-all');
+        const checkboxes = document.querySelectorAll('.course-checkbox');
+        
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAll.checked;
+        });
+        
+        updateBulkActionButtons();
+    };
+    
+    window.selectAllVisible = function() {
+        const checkboxes = document.querySelectorAll('.course-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = true;
+        });
+        document.getElementById('select-all').checked = true;
+        updateBulkActionButtons();
+    };
+    
+    // Update bulk action buttons based on selection
+    function updateBulkActionButtons() {
+        const checkedBoxes = document.querySelectorAll('.course-checkbox:checked');
+        const bulkActionsDropdown = document.getElementById('bulk-actions-dropdown');
+        const clearSelectionBtn = document.getElementById('clear-selection-btn');
+        const selectedCountSpan = document.getElementById('selected-count');
+        
+        if (checkedBoxes.length > 0) {
+            bulkActionsDropdown.style.display = 'block';
+            clearSelectionBtn.style.display = 'block';
+            selectedCountSpan.textContent = checkedBoxes.length;
+        } else {
+            bulkActionsDropdown.style.display = 'none';
+            clearSelectionBtn.style.display = 'none';
+            selectedCountSpan.textContent = '0';
+        }
+    }
+    
+    // Clear selection function
+    window.clearSelection = function() {
+        document.querySelectorAll('.course-checkbox').forEach(cb => cb.checked = false);
+        document.getElementById('select-all').checked = false;
+        updateBulkActionButtons();
+    };
+    
+    // Show flag history modal
+    window.showFlagHistory = function(courseId, courseTitle) {
+        const modal = new bootstrap.Modal(document.getElementById('flagHistoryModal'));
+        const titleSpan = document.getElementById('flagHistoryCourseTitle');
+        const contentDiv = document.getElementById('flagHistoryContent');
+        
+        titleSpan.textContent = courseTitle;
+        
+        // Show loading state
+        contentDiv.innerHTML = `
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2 text-muted">Loading flag history...</p>
+            </div>
+        `;
+        
+        modal.show();
+        
+        // Fetch flag history via AJAX
+        fetch(`/admin/course/${courseId}/flag-history/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.flags.length > 0) {
+                    let historyHtml = '<div class="timeline">';
+                    
+                    data.flags.forEach((flag, index) => {
+                        const actionIcon = flag.action_type === 'flagged' ? 'flag' : 
+                                         flag.action_type === 'hidden' ? 'eye-slash' : 'check-circle';
+                        const actionColor = flag.action_type === 'flagged' ? 'warning' : 
+                                          flag.action_type === 'hidden' ? 'danger' : 'success';
+                        
+                        historyHtml += `
+                            <div class="timeline-item mb-3">
+                                <div class="d-flex">
+                                    <div class="flex-shrink-0">
+                                        <div class="timeline-icon bg-${actionColor}">
+                                            <i class="bi bi-${actionIcon} text-white"></i>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow-1 ms-3">
+                                        <div class="timeline-content">
+                                            <h6 class="mb-1">
+                                                ${flag.action_type_display}
+                                                <small class="text-muted">${flag.created_at}</small>
+                                            </h6>
+                                            <p class="mb-1"><strong>Reason:</strong> ${flag.reason_display}</p>
+                                            <p class="mb-1"><strong>Moderator:</strong> ${flag.moderator_name}</p>
+                                            ${flag.notes ? `<p class="mb-0 text-muted"><strong>Notes:</strong> ${flag.notes}</p>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    historyHtml += '</div>';
+                    contentDiv.innerHTML = historyHtml;
+                } else {
+                    contentDiv.innerHTML = `
+                        <div class="text-center py-4">
+                            <i class="bi bi-info-circle text-muted" style="font-size: 2rem;"></i>
+                            <p class="mt-2 text-muted">No flag history found for this course.</p>
+                        </div>
+                    `;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching flag history:', error);
+                contentDiv.innerHTML = `
+                    <div class="text-center py-4">
+                        <i class="bi bi-exclamation-triangle text-warning" style="font-size: 2rem;"></i>
+                        <p class="mt-2 text-muted">Error loading flag history. Please try again.</p>
+                    </div>
+                `;
+            });
+    };
+    
+    // Add event listeners to checkboxes
+    document.querySelectorAll('.course-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', updateBulkActionButtons);
+    });
+    
+    // Bulk action functions
+    window.bulkToggleFlags = function() {
+        performBulkAction('toggle', 'Toggle Flags', 'primary', 'This will flag unflagged courses and resolve flagged courses.');
+    };
+    
+    window.bulkFlag = function() {
+        performBulkAction('flag', 'Flag', 'warning', 'These courses will be flagged for review.');
+    };
+    
+    window.bulkHide = function() {
+        performBulkAction('hide', 'Hide', 'danger', 'These courses will be hidden from students.');
+    };
+    
+    window.bulkDelete = function() {
+        performBulkAction('delete', 'Delete', 'danger', 'These courses will be permanently deleted. This action cannot be undone!');
+    };
+    
+    function performBulkAction(action, actionName, actionColor, description) {
+        const checkedBoxes = document.querySelectorAll('.course-checkbox:checked');
+        if (checkedBoxes.length === 0) return;
+        
+        const courseIds = Array.from(checkedBoxes).map(cb => cb.value);
+        const courseNames = Array.from(checkedBoxes).map(cb => {
+            const row = cb.closest('tr');
+            return row.querySelector('.course-title').textContent.trim();
+        });
+        
+        // Show confirmation modal
+        const modal = new bootstrap.Modal(document.getElementById('bulkActionModal'));
+        const modalTitle = document.getElementById('bulkActionModalLabel');
+        const modalContent = document.getElementById('bulkActionContent');
+        const confirmBtn = document.getElementById('confirmBulkAction');
+        
+        modalTitle.innerHTML = `<i class="bi bi-exclamation-triangle text-${actionColor}"></i> ${actionName} ${courseIds.length} Course${courseIds.length > 1 ? 's' : ''}`;
+        
+        modalContent.innerHTML = `
+            <div class="alert alert-${actionColor}">
+                <strong>${description}</strong>
+            </div>
+            <h6>Selected Courses:</h6>
+            <ul class="list-group list-group-flush">
+                ${courseNames.slice(0, 5).map(name => `<li class="list-group-item">${name}</li>`).join('')}
+                ${courseNames.length > 5 ? `<li class="list-group-item text-muted">... and ${courseNames.length - 5} more</li>` : ''}
+            </ul>
+        `;
+        
+        confirmBtn.className = `btn btn-${actionColor}`;
+        confirmBtn.textContent = `${actionName} ${courseIds.length} Course${courseIds.length > 1 ? 's' : ''}`;
+        
+        // Set up confirmation handler
+        confirmBtn.onclick = function() {
+            executeBulkAction(action, courseIds);
+            modal.hide();
+        };
+        
+        modal.show();
+    }
+    
+    function executeBulkAction(action, courseIds) {
+        // Create and submit form
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/courses/bulk-${action}/`;
+        
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        const csrfInput = document.createElement('input');
+        csrfInput.type = 'hidden';
+        csrfInput.name = 'csrfmiddlewaretoken';
+        csrfInput.value = csrfToken;
+        form.appendChild(csrfInput);
+        
+        courseIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'course_ids';
+            input.value = id;
+            form.appendChild(input);
+        });
+        
+        document.body.appendChild(form);
+        form.submit();
+    }
+    
+    // Auto-refresh functionality
+    window.toggleAutoRefresh = function() {
+        const refreshIcon = document.getElementById('refresh-icon');
+        
+        if (isAutoRefreshEnabled) {
+            clearInterval(autoRefreshInterval);
+            isAutoRefreshEnabled = false;
+            refreshIcon.classList.remove('text-success');
+            refreshIcon.title = 'Enable Auto-refresh';
+        } else {
+            autoRefreshInterval = setInterval(() => {
+                window.location.reload();
+            }, 30000); // Refresh every 30 seconds
+            isAutoRefreshEnabled = true;
+            refreshIcon.classList.add('text-success');
+            refreshIcon.title = 'Auto-refresh enabled (30s)';
+        }
+    };
+    
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Ctrl+A to select all
+        if (e.ctrlKey && e.key === 'a' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            selectAllVisible();
+        }
+        
+        // Escape to clear selection
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.course-checkbox').forEach(cb => cb.checked = false);
+            document.getElementById('select-all').checked = false;
+            updateBulkActionButtons();
+        }
+    });
+    
+    // Scroll to top function for pagination
+    window.scrollToTop = function() {
+        // Smooth scroll to the top of the table
+        const tableContainer = document.querySelector('.table-container');
+        if (tableContainer) {
+            tableContainer.scrollTop = 0;
+        }
+        // Also scroll the page to the table
+        const courseTable = document.querySelector('.card');
+        if (courseTable) {
+            courseTable.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    };
+    
+    // Form submission loading states
+    const flagForm = document.getElementById('flagForm');
+    const hideForm = document.getElementById('hideForm');
+    
+    if (flagForm) {
+        flagForm.addEventListener('submit', function(e) {
+            const submitBtn = flagForm.querySelector('button[type="submit"]');
+            submitBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Flagging...';
+            submitBtn.disabled = true;
+        });
+    }
+    
+    if (hideForm) {
+        hideForm.addEventListener('submit', function(e) {
+            const submitBtn = hideForm.querySelector('button[type="submit"]');
+            submitBtn.innerHTML = '<i class="bi bi-hourglass-split"></i> Hiding...';
+            submitBtn.disabled = true;
+        });
+    }
+});
+</script>
+
+<style>
+/* Compact and improved styling */
+.compact-card {
+    border: none;
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    transition: all 0.15s ease-in-out;
+}
+
+.compact-card:hover {
+    box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+}
+
+.compact-table {
+    font-size: 0.875rem;
+}
+
+.compact-table td {
+    padding: 0.5rem 0.75rem;
+    vertical-align: middle;
+    border-top: 1px solid #dee2e6;
+}
+
+.compact-table th {
+    padding: 0.75rem;
+    border-top: none;
+    font-weight: 600;
+    color: #495057;
+    background-color: #f8f9fa !important;
+}
+
+/* Sticky header */
+.table-container {
+    max-height: 70vh;
+    overflow-y: auto;
+    position: relative;
+}
+
+.sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: #f8f9fa !important;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Course info styling */
+.course-info .course-title {
+    font-weight: 600;
+    color: #212529;
+    margin-bottom: 0.25rem;
+}
+
+.course-info .course-desc {
+    font-size: 0.75rem;
+    color: #6c757d;
+    margin-bottom: 0.25rem;
+}
+
+.category-badge {
+    font-size: 0.65rem;
+    padding: 0.25rem 0.5rem;
+}
+
+/* Instructor info styling */
+.instructor-info .instructor-name {
+    font-weight: 500;
+    color: #212529;
+    font-size: 0.875rem;
+}
+
+.instructor-info .instructor-email {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+/* Status badges */
+.status-badge {
+    font-size: 0.75rem;
+    padding: 0.375rem 0.5rem;
+}
+
+/* Flagged override badge - special styling for dynamic flagged status */
+.flagged-override {
+    background-color: #ffc107 !important;
+    color: #212529 !important;
+    border: 2px solid #ff8c00 !important;
+    font-weight: 600;
+    animation: flagged-pulse 2s infinite;
+    position: relative;
+}
+
+.flagged-override .flag-indicator {
+    font-size: 0.65rem;
+    opacity: 0.8;
+    margin-left: 0.25rem;
+}
+
+/* Subtle pulsing animation for flagged courses */
+@keyframes flagged-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0.4); }
+    70% { box-shadow: 0 0 0 4px rgba(255, 193, 7, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(255, 193, 7, 0); }
+}
+
+/* Hover effect for flagged override badge */
+.flagged-override:hover {
+    background-color: #ff8c00 !important;
+    color: white !important;
+    transform: scale(1.05);
+    transition: all 0.2s ease-in-out;
+}
+
+.flag-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    min-width: 1.5rem;
+}
+
+/* Date info styling */
+.date-info .date-main {
+    font-weight: 500;
+    color: #495057;
+    font-size: 0.875rem;
+}
+
+.date-info .date-sub {
+    font-size: 0.75rem;
+    color: #6c757d;
+}
+
+/* Action buttons */
+.action-buttons {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+}
+
+.btn-xs {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    border-radius: 0.25rem;
+}
+
+/* Pagination improvements */
+.pagination-sm .page-link {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    border-color: #dee2e6;
+    color: #6c757d;
+    transition: all 0.15s ease-in-out;
+}
+
+.pagination-sm .page-link:hover {
+    background-color: #f8f9fa;
+    border-color: #6f42c1;
+    color: #6f42c1;
+}
+
+/* Active page with purple brand color */
+.pagination .page-item.active .page-link,
+.pagination .page-item.active .page-link-active {
+    background-color: #6f42c1 !important;
+    border-color: #6f42c1 !important;
+    color: white !important;
+    font-weight: 600;
+    box-shadow: 0 2px 4px rgba(111, 66, 193, 0.25);
+}
+
+.pagination .page-item.disabled .page-link {
+    color: #adb5bd;
+    background-color: #fff;
+    border-color: #dee2e6;
+}
+
+.pagination-info {
+    font-size: 0.875rem;
+    color: #6c757d;
+}
+
+/* Professional pagination styling */
+.pagination {
+    margin-bottom: 0;
+}
+
+.pagination .page-item {
+    margin: 0 2px;
+}
+
+.pagination .page-link {
+    border-radius: 6px !important;
+    border: 1px solid #dee2e6;
+    font-weight: 500;
+    min-width: 40px;
+    text-align: center;
+}
+
+.pagination .page-link:focus {
+    box-shadow: 0 0 0 0.2rem rgba(111, 66, 193, 0.25);
+    border-color: #6f42c1;
+}
+
+/* Pagination container */
+.card-footer {
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+}
+
+/* Hover effects */
+.course-row:hover {
+    background-color: #f8f9fa;
+}
+
+.course-row:hover .course-title {
+    color: #0d6efd;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .compact-card .card-body {
+        padding: 0.75rem;
+    }
+    
+    .compact-table {
+        font-size: 0.8rem;
+    }
+    
+    .compact-table td {
+        padding: 0.375rem 0.5rem;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+        gap: 0.125rem;
+    }
+    
+    .btn-xs {
+        padding: 0.125rem 0.25rem;
+        font-size: 0.7rem;
+    }
+}
+
+/* Auto-refresh indicator */
+.text-success {
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+
+/* Selection highlighting */
+.course-row:has(.course-checkbox:checked) {
+    background-color: #e7f3ff;
+    border-left: 3px solid #0d6efd;
+}
+
+/* Modal improvements */
+.modal-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+/* Clickable flag badge */
+.clickable-flag {
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s ease-in-out;
+}
+
+.clickable-flag:hover {
+    transform: scale(1.1);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* Timeline for flag history */
+.timeline-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.timeline-content {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    border-left: 3px solid #dee2e6;
+}
+
+/* Search highlighting */
+.search-highlight {
+    background-color: #fff3cd;
+    color: #856404;
+    padding: 0.1em 0.2em;
+    border-radius: 0.25rem;
+    font-weight: 600;
+}
+
+/* Bulk actions dropdown */
+.dropdown-menu {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.dropdown-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* Empty state improvements */
+.text-success {
+    color: #28a745 !important;
+}
+
+/* Modal improvements */
+.modal-lg {
+    max-width: 800px;
+}
+
+.timeline-item:last-child .timeline-content {
+    border-left-color: #28a745;
+}
+
+/* Bulk action confirmation */
+.list-group-flush .list-group-item {
+    padding: 0.5rem 0;
+    border-left: none;
+    border-right: none;
+}
+
+.list-group-flush .list-group-item:first-child {
+    border-top: none;
+}
+
+.list-group-flush .list-group-item:last-child {
+    border-bottom: none;
+}
+
+/* Flag toggle button styling */
+.flag-toggle-btn {
+    transition: all 0.2s ease-in-out;
+}
+
+.flag-toggle-btn:hover {
+    transform: scale(1.05);
+}
+
+/* Flag state (yellow) */
+.btn-warning.flag-toggle-btn {
+    background-color: #ffc107 !important;
+    border-color: #ffc107 !important;
+    color: #212529 !important;
+}
+
+.btn-warning.flag-toggle-btn:hover {
+    background-color: #e0a800 !important;
+    border-color: #d39e00 !important;
+    box-shadow: 0 2px 4px rgba(255, 193, 7, 0.3);
+}
+
+/* Resolve state (green) */
+.btn-success.flag-toggle-btn {
+    background-color: #28a745 !important;
+    border-color: #28a745 !important;
+    color: white !important;
+}
+
+.btn-success.flag-toggle-btn:hover {
+    background-color: #218838 !important;
+    border-color: #1e7e34 !important;
+    box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,462 @@
+{% extends 'base.html' %}
+
+{% block title %}Finance - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-wallet2"></i> Finance
+            </h1>
+            <p class="text-muted">Manage your earnings and payout requests</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-instructor">
+                <i class="bi bi-person"></i> Instructor
+            </span>
+        </div>
+    </div>
+
+    <!-- Revenue Stats Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-cash-coin" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">${{ total_revenue|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Total Revenue</p>
+                    <small class="text-muted">From all courses</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <i class="bi bi-calendar-month" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">$0.00</h3>
+                    <p class="text-muted mb-0">This Month</p>
+                    <small class="text-muted">Current month earnings</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-center border-success">
+                <div class="card-body">
+                    <i class="bi bi-wallet2" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">${{ available_balance|floatformat:2 }}</h3>
+                    <p class="text-muted mb-0">Available Balance</p>
+                    <small class="text-muted">Ready to request</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#bankDetailsModal">
+                            <i class="bi bi-pencil"></i> Update Bank Details
+                        </button>
+                        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#payoutRequestModal" {% if available_balance <= 0 %}disabled{% endif %}>
+                            <i class="bi bi-plus-circle"></i> Request Payout
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payout Request Status Summary -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Pending</h6>
+                    <h3 class="mb-0">{{ pending_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Approved</h6>
+                    <h3 class="mb-0">{{ approved_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Paid</h6>
+                    <h3 class="mb-0">{{ paid_count }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center bg-light">
+                <div class="card-body">
+                    <h6 class="card-title text-muted">Rejected</h6>
+                    <h3 class="mb-0">{{ rejected_count }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payout History Table -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-list-check"></i> Payout Request History
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if payout_requests %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Requested</th>
+                                <th>Reviewed</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for payout in payout_requests %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-success" style="font-size: 1rem;">
+                                            ${{ payout.amount|floatformat:2 }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if payout.status == 'pending' %}
+                                            <span class="badge bg-warning">
+                                                <i class="bi bi-hourglass-split"></i> Pending Review
+                                            </span>
+                                        {% elif payout.status == 'approved' %}
+                                            <span class="badge bg-info">
+                                                <i class="bi bi-check-circle"></i> Approved
+                                            </span>
+                                        {% elif payout.status == 'paid' %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check2-all"></i> Paid
+                                            </span>
+                                        {% elif payout.status == 'rejected' %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-x-circle"></i> Rejected
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ payout.requested_at|date:"M d, Y" }}</span><br>
+                                        <small class="text-muted">{{ payout.requested_at|timesince }} ago</small>
+                                    </td>
+                                    <td>
+                                        {% if payout.reviewed_at %}
+                                            <span class="text-muted">{{ payout.reviewed_at|date:"M d, Y" }}</span><br>
+                                            <small class="text-muted">by {{ payout.reviewed_by.get_full_name|default:payout.reviewed_by.username }}</small>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if payout.notes %}
+                                            <small class="text-muted">{{ payout.notes|truncatewords:10 }}</small>
+                                        {% else %}
+                                            <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #6c757d; opacity: 0.5;"></i>
+                    <h5 class="mt-3 text-muted">No Payout Requests Yet</h5>
+                    <p class="text-muted">You haven't submitted any payout requests yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Information Box -->
+    <div class="alert alert-info mt-4">
+        <h6 class="alert-heading">
+            <i class="bi bi-info-circle"></i> How Payouts Work
+        </h6>
+        <ul class="mb-0">
+            <li>Your revenue is calculated from completed student enrollments in your paid courses.</li>
+            <li>Submit a payout request for any amount up to your available balance.</li>
+            <li>Admin will review and approve your request within 2-3 business days.</li>
+            <li>Once approved, your payout will be processed to your registered bank account.</li>
+            <li>You can track the status of all your payout requests on this page.</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ============================================================================ -->
+<!-- BANK DETAILS MODAL - COMPLETE WORKING VERSION -->
+<!-- ============================================================================ -->
+<div class="modal fade" id="bankDetailsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Bank Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted">Configure your bank account information for payouts.</p>
+                
+                <!-- Alert for errors -->
+                <div id="bankDetailsAlert" class="alert alert-danger" style="display: none;" role="alert">
+                    <i class="bi bi-exclamation-circle"></i>
+                    <span id="alertMessage"></span>
+                </div>
+                
+                <!-- FORM WITH ID AND CSRF TOKEN -->
+                <form id="bankDetailsForm" method="POST" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="bankName" class="form-label">Bank Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="bankName" name="bank_name" placeholder="e.g., Chase Bank" required>
+                        <div class="invalid-feedback" id="bankNameError"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="accountHolder" class="form-label">Account Holder Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="accountHolder" name="account_holder" placeholder="Full name" required>
+                        <div class="invalid-feedback" id="accountHolderError"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="accountNumber" class="form-label">Account Number <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" id="accountNumber" name="account_number" placeholder="••••••••" required>
+                        <small class="text-muted">Must contain only digits</small>
+                        <div class="invalid-feedback" id="accountNumberError"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="routingNumber" class="form-label">Routing Number <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="routingNumber" name="routing_number" placeholder="e.g., 021000021" required>
+                        <small class="text-muted">Must contain only digits</small>
+                        <div class="invalid-feedback" id="routingNumberError"></div>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <!-- DIRECT INLINE ONCLICK METHOD -->
+                <button type="button" onclick="forceSaveBank(event)" class="btn btn-primary" id="saveBankBtn">
+                    <span id="btnText">Save Bank Details</span>
+                    <span id="btnSpinner" class="spinner-border spinner-border-sm ms-2" style="display: none;"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payout Request Modal -->
+<div class="modal fade" id="payoutRequestModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Request New Payout</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                {% if available_balance > 0 %}
+                    <form method="post" action="{% url 'request_payout' %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="amount" class="form-label">Payout Amount</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="amount" name="amount" step="0.01" min="0.01" max="{{ available_balance }}" placeholder="0.00" required>
+                            </div>
+                            <small class="text-muted">Maximum available: ${{ available_balance|floatformat:2 }}</small>
+                        </div>
+                        <div class="mb-3">
+                            <label for="bank_account_last_four" class="form-label">Bank Account (Last 4 Digits)</label>
+                            <input type="text" class="form-control" id="bank_account_last_four" name="bank_account_last_four" placeholder="e.g., 1234" maxlength="4">
+                            <small class="text-muted">For reference only</small>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-circle"></i> Submit Payout Request
+                            </button>
+                        </div>
+                    </form>
+                {% else %}
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle"></i> <strong>No Available Balance</strong> - You don't have any available funds to request a payout at this time.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================================ -->
+<!-- DIRECT INLINE ONCLICK METHOD - BYPASSES EVENT LISTENERS -->
+<!-- ============================================================================ -->
+<script>
+console.log('=== BANK DETAILS DIRECT ONCLICK SCRIPT LOADED ===');
+
+// Direct function called by onclick attribute - BYPASSES EVENT LISTENERS
+function forceSaveBank(event) {
+    console.log('=== forceSaveBank() CALLED DIRECTLY FROM ONCLICK ===');
+    event.preventDefault();
+    event.stopPropagation();
+    
+    try {
+        console.log('Step 1: Getting form elements');
+        const form = document.getElementById('bankDetailsForm');
+        const saveBankBtn = document.getElementById('saveBankBtn');
+        const bankDetailsModal = document.getElementById('bankDetailsModal');
+        const alertDiv = document.getElementById('bankDetailsAlert');
+        
+        if (!form) {
+            console.error('ERROR: Form not found!');
+            alert('ERROR: Form not found!');
+            return;
+        }
+        
+        console.log('Step 2: Validating form');
+        if (!form.checkValidity()) {
+            console.log('Form validation failed - showing validation messages');
+            form.classList.add('was-validated');
+            return;
+        }
+        
+        console.log('Step 3: Getting form values');
+        const bankName = document.getElementById('bankName').value.trim();
+        const accountHolder = document.getElementById('accountHolder').value.trim();
+        const accountNumber = document.getElementById('accountNumber').value.trim();
+        const routingNumber = document.getElementById('routingNumber').value.trim();
+        
+        console.log('Form data:', {
+            bankName: bankName,
+            accountHolder: accountHolder,
+            accountNumber: '****' + accountNumber.slice(-4),
+            routingNumber: routingNumber
+        });
+        
+        console.log('Step 4: Getting CSRF token');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        if (!csrfToken) {
+            console.error('ERROR: CSRF token not found!');
+            alert('ERROR: CSRF token not found!');
+            return;
+        }
+        
+        console.log('Step 5: Showing loading state');
+        saveBankBtn.disabled = true;
+        document.getElementById('btnText').style.display = 'none';
+        document.getElementById('btnSpinner').style.display = 'inline-block';
+        
+        console.log('Step 6: Preparing FormData');
+        const formData = new FormData();
+        formData.append('bank_name', bankName);
+        formData.append('account_holder', accountHolder);
+        formData.append('account_number', accountNumber);
+        formData.append('routing_number', routingNumber);
+        formData.append('csrfmiddlewaretoken', csrfToken);
+        
+        console.log('Step 7: Sending AJAX request to /instructor/finance/update-bank-details/');
+        
+        fetch('/instructor/finance/update-bank-details/', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+            },
+            body: formData
+        })
+        .then(response => {
+            console.log('Step 8: Response received, status:', response.status);
+            return response.json();
+        })
+        .then(data => {
+            console.log('Step 9: Response data:', data);
+            
+            // Hide loading state
+            saveBankBtn.disabled = false;
+            document.getElementById('btnText').style.display = 'inline';
+            document.getElementById('btnSpinner').style.display = 'none';
+            
+            if (data.success) {
+                console.log('SUCCESS! Bank details saved');
+                alert('✓ Success! Bank details have been saved.');
+                
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(bankDetailsModal);
+                if (modal) {
+                    modal.hide();
+                }
+                
+                // Reload page after 1 second
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                console.error('ERROR from server:', data.error);
+                let errorMsg = data.error || 'Unknown error occurred';
+                
+                if (data.errors) {
+                    errorMsg = 'Validation errors:\n';
+                    for (const [field, errors] of Object.entries(data.errors)) {
+                        errorMsg += `${field}: ${errors.join(', ')}\n`;
+                    }
+                }
+                
+                alert('✗ Error: ' + errorMsg);
+                
+                // Show error in alert div
+                if (alertDiv) {
+                    document.getElementById('alertMessage').innerHTML = errorMsg;
+                    alertDiv.style.display = 'block';
+                }
+            }
+        })
+        .catch(error => {
+            console.error('FETCH ERROR:', error);
+            
+            // Hide loading state
+            saveBankBtn.disabled = false;
+            document.getElementById('btnText').style.display = 'inline';
+            document.getElementById('btnSpinner').style.display = 'none';
+            
+            alert('✗ Network Error: ' + error.message);
+        });
+        
+    } catch (error) {
+        console.error('EXCEPTION:', error);
+        alert('✗ Exception: ' + error.message);
+        
+        // Hide loading state
+        const saveBankBtn = document.getElementById('saveBankBtn');
+        if (saveBankBtn) {
+            saveBankBtn.disabled = false;
+            document.getElementById('btnText').style.display = 'inline';
+            document.getElementById('btnSpinner').style.display = 'none';
+        }
+    }
+}
+
+console.log('forceSaveBank function is ready');
+</script>
+
+{% endblock %}

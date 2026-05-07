@@ -1,0 +1,258 @@
+{% extends 'base.html' %}
+
+{% block title %}Sales Transactions - Admin Dashboard{% endblock %}
+
+{% block extra_css %}
+<style>
+    .revenue-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 2rem;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    .revenue-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin: 0.5rem 0;
+    }
+    
+    .revenue-label {
+        font-size: 0.9rem;
+        opacity: 0.9;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    
+    .filter-section {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 12px;
+        margin-bottom: 2rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .transactions-table {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    
+    .transactions-table table {
+        margin-bottom: 0;
+    }
+    
+    .transactions-table thead {
+        background-color: #f8fafc;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    
+    .transactions-table th {
+        padding: 1rem;
+        font-weight: 600;
+        color: #475569;
+        text-transform: uppercase;
+        font-size: 0.85rem;
+        letter-spacing: 0.5px;
+    }
+    
+    .transactions-table td {
+        padding: 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    
+    .transactions-table tbody tr:hover {
+        background-color: #f8fafc;
+    }
+    
+    .student-info {
+        font-weight: 600;
+        color: #1e293b;
+    }
+    
+    .student-email {
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+    
+    .course-title {
+        font-weight: 600;
+        color: #1e293b;
+    }
+    
+    .amount {
+        font-weight: 700;
+        color: #10b981;
+        font-size: 1.1rem;
+    }
+    
+    .payment-method {
+        display: inline-block;
+        padding: 0.4rem 0.8rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background-color: #e0e7ff;
+        color: #3730a3;
+    }
+    
+    .date-time {
+        color: #64748b;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1">Sales Transactions</h1>
+            <p class="text-muted">Track all course purchases and platform revenue</p>
+        </div>
+    </div>
+    
+    <!-- Revenue Summary -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="revenue-card">
+                <div class="revenue-label">Total Gross Income</div>
+                <div class="revenue-value">${{ total_gross_income|floatformat:2 }}</div>
+                <small>All-time platform revenue</small>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="revenue-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);">
+                <div class="revenue-label">Total Transactions</div>
+                <div class="revenue-value">{{ total_transactions }}</div>
+                <small>Course purchases</small>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Filters -->
+    <div class="filter-section">
+        <form method="get" class="row g-3">
+            <div class="col-md-3">
+                <label for="search" class="form-label">Search</label>
+                <input type="text" name="search" id="search" class="form-control" 
+                       placeholder="Student, course..." value="{{ search_query }}">
+            </div>
+            <div class="col-md-2">
+                <label for="date_from" class="form-label">From Date</label>
+                <input type="date" name="date_from" id="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-2">
+                <label for="date_to" class="form-label">To Date</label>
+                <input type="date" name="date_to" id="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label for="payment_method" class="form-label">Payment Method</label>
+                <select name="payment_method" id="payment_method" class="form-select">
+                    <option value="">All Methods</option>
+                    {% for value, label in payment_methods %}
+                    <option value="{{ value }}" {% if selected_payment_method == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+                <a href="{% url 'sales_transactions' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Transactions Table -->
+    <div class="transactions-table">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Course</th>
+                    <th>Amount</th>
+                    <th>Payment Method</th>
+                    <th>Date</th>
+                    <th>Transaction ID</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for transaction in page_obj %}
+                <tr>
+                    <td>
+                        <div class="student-info">{{ transaction.student.get_full_name }}</div>
+                        <div class="student-email">{{ transaction.student.email }}</div>
+                    </td>
+                    <td>
+                        <div class="course-title">{{ transaction.course.title }}</div>
+                    </td>
+                    <td>
+                        <div class="amount">${{ transaction.amount|floatformat:2 }}</div>
+                    </td>
+                    <td>
+                        <span class="payment-method">{{ transaction.get_payment_method_display }}</span>
+                    </td>
+                    <td>
+                        <div class="date-time">{{ transaction.purchased_at|date:"M d, Y" }}</div>
+                        <small class="text-muted">{{ transaction.purchased_at|time:"H:i" }}</small>
+                    </td>
+                    <td>
+                        <code style="font-size: 0.85rem;">{{ transaction.transaction_id }}</code>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox"></i> No transactions found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Pagination -->
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_payment_method %}&payment_method={{ selected_payment_method }}{% endif %}">First</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_payment_method %}&payment_method={{ selected_payment_method }}{% endif %}">Previous</a>
+            </li>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_payment_method %}&payment_method={{ selected_payment_method }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_payment_method %}&payment_method={{ selected_payment_method }}{% endif %}">Next</a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if selected_payment_method %}&payment_method={{ selected_payment_method }}{% endif %}">Last</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+
+{% block title %}Global Performance Report - Admin - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-graph-up"></i> Global Performance Report
+            </h1>
+            <p class="text-muted">System-wide analytics and course performance metrics</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-admin">
+                <i class="bi bi-person"></i> Administrator
+            </span>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-4 mb-3">
+            <div class="card text-center border-info">
+                <div class="card-body">
+                    <i class="bi bi-people" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">{{ total_students_enrolled }}</h3>
+                    <p class="text-muted mb-0">Total Students Enrolled</p>
+                    <small class="text-muted">Across all courses</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-center border-success">
+                <div class="card-body">
+                    <i class="bi bi-check-circle" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">{{ overall_pass_rate }}%</h3>
+                    <p class="text-muted mb-0">Overall System Pass Rate</p>
+                    <small class="text-muted">Final score ≥ 70%</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-3">
+            <div class="card text-center border-warning">
+                <div class="card-body">
+                    <i class="bi bi-award" style="font-size: 2rem; color: var(--warning-color);"></i>
+                    <h3 class="mt-2">{{ total_certificates_issued }}</h3>
+                    <p class="text-muted mb-0">Total Certificates Issued</p>
+                    <small class="text-muted">Completed courses</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters and Search -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-funnel"></i> Filters & Search
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <input type="text" class="form-control" name="search" placeholder="Search by instructor name" value="{{ search_query }}">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-select" name="category">
+                        <option value="">All Categories</option>
+                        {% for category in categories %}
+                            <option value="{{ category.id }}" {% if category.id|stringformat:"s" == category_filter %}selected{% endif %}>
+                                {{ category.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <input type="date" class="form-control" name="date_from" placeholder="From Date" value="{{ date_from }}">
+                </div>
+                <div class="col-md-2">
+                    <input type="date" class="form-control" name="date_to" placeholder="To Date" value="{{ date_to }}">
+                </div>
+                <div class="col-md-1">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i> Filter
+                    </button>
+                </div>
+                <div class="col-md-2">
+                    <div class="btn-group w-100" role="group">
+                        <button type="submit" name="export" value="pdf" class="btn btn-outline-danger" title="Download as PDF">
+                            <i class="bi bi-file-pdf"></i> PDF
+                        </button>
+                        <button type="submit" name="export" value="excel" class="btn btn-outline-success" title="Download as Excel">
+                            <i class="bi bi-file-earmark-spreadsheet"></i> Excel
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Growth Chart and Top Courses -->
+    <div class="row mb-4">
+        <div class="col-lg-8 mb-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-graph-up"></i> Monthly Certificate Issuance Trend
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="certificateGrowthChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-trophy"></i> Top 3 Courses by Completion Rate
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if top_courses %}
+                        {% for course in top_courses %}
+                            <div class="d-flex align-items-center mb-3 {% if not forloop.last %}border-bottom pb-3{% endif %}">
+                                <div class="flex-shrink-0">
+                                    <div class="badge bg-primary rounded-circle" style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold;">
+                                        {{ forloop.counter }}
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1 ms-3">
+                                    <h6 class="mb-1">{{ course.course_title|truncatechars:30 }}</h6>
+                                    <small class="text-muted">{{ course.instructor_name }}</small>
+                                    <div class="progress mt-1" style="height: 8px;">
+                                        <div class="progress-bar bg-success" style="width: {{ course.completion_rate }}%"></div>
+                                    </div>
+                                    <small class="text-success">{{ course.completion_rate }}% completion</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-3">
+                            <i class="bi bi-trophy" style="font-size: 2rem; color: #6c757d; opacity: 0.5;"></i>
+                            <p class="text-muted mt-2 mb-0">No courses available</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Performance Table -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-table"></i> Course Performance
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if course_performance %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Course Title</th>
+                                <th>Instructor Name</th>
+                                <th>Number of Students</th>
+                                <th>Average Quiz Score</th>
+                                <th>Completion Rate (%)</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in course_performance %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ item.course_title }}</strong>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ item.instructor_name }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ item.num_students }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            {% if item.avg_quiz_score >= 70 %}
+                                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.avg_quiz_score }}%;" aria-valuenow="{{ item.avg_quiz_score }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.avg_quiz_score|floatformat:1 }}%
+                                                </div>
+                                            {% elif item.avg_quiz_score >= 50 %}
+                                                <div class="progress-bar bg-warning" role="progressbar" style="width: {{ item.avg_quiz_score }}%;" aria-valuenow="{{ item.avg_quiz_score }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.avg_quiz_score|floatformat:1 }}%
+                                                </div>
+                                            {% else %}
+                                                <div class="progress-bar bg-danger" role="progressbar" style="width: {{ item.avg_quiz_score }}%;" aria-valuenow="{{ item.avg_quiz_score }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.avg_quiz_score|floatformat:1 }}%
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            {% if item.completion_rate >= 70 %}
+                                                <div class="progress-bar bg-success" role="progressbar" style="width: {{ item.completion_rate }}%;" aria-valuenow="{{ item.completion_rate }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.completion_rate }}%
+                                                </div>
+                                            {% elif item.completion_rate >= 50 %}
+                                                <div class="progress-bar bg-warning" role="progressbar" style="width: {{ item.completion_rate }}%;" aria-valuenow="{{ item.completion_rate }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.completion_rate }}%
+                                                </div>
+                                            {% else %}
+                                                <div class="progress-bar bg-danger" role="progressbar" style="width: {{ item.completion_rate }}%;" aria-valuenow="{{ item.completion_rate }}" aria-valuemin="0" aria-valuemax="100">
+                                                    {{ item.completion_rate }}%
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'course_students_detail' item.course.id %}" class="btn btn-sm btn-outline-primary" title="View Students">
+                                            <i class="bi bi-people"></i> View Students
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #6c757d; opacity: 0.5;"></i>
+                    <h5 class="mt-3 text-muted">No Courses Found</h5>
+                    <p class="text-muted">No published courses match your filters.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Information Box -->
+    <div class="alert alert-info mt-4">
+        <h6 class="alert-heading">
+            <i class="bi bi-info-circle"></i> Report Information
+        </h6>
+        <ul class="mb-0">
+            <li><strong>Total Students Enrolled:</strong> Unique students enrolled in at least one course.</li>
+            <li><strong>Overall System Pass Rate:</strong> Percentage of students with final score ≥ 70% in completed courses.</li>
+            <li><strong>Total Certificates Issued:</strong> Number of certificates awarded to students who met all requirements.</li>
+            <li><strong>Average Quiz Score:</strong> Mean score across all quiz attempts in each course.</li>
+            <li><strong>Completion Rate:</strong> Percentage of enrolled students who completed the course.</li>
+            <li><strong>Export Options:</strong> Download the report as PDF or Excel for further analysis.</li>
+        </ul>
+    </div>
+</div>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+    // Certificate Growth Chart
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('certificateGrowthChart');
+        if (ctx) {
+            const certificateData = {{ certificate_growth_data|safe }};
+            
+            const labels = certificateData.map(item => item.month);
+            const data = certificateData.map(item => item.count);
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Certificates Issued',
+                        data: data,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointHoverRadius: 8,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            labels: {
+                                font: {
+                                    size: 12,
+                                    weight: '600'
+                                },
+                                color: '#1e293b',
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#fff',
+                            borderColor: '#10b981',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Certificates: ' + context.parsed.y;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: '#64748b',
+                                font: {
+                                    size: 11
+                                },
+                                stepSize: 1
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: '#64748b',
+                                font: {
+                                    size: 11
+                                }
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

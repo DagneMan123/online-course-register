@@ -1,0 +1,260 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit User - {{ edit_user.get_full_name|default:edit_user.username }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-person-gear"></i> Edit User
+                        </h4>
+                        <a href="{% url 'admin_users' %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-arrow-left"></i> Back to Users
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- User Info Header -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <div class="d-flex align-items-center p-3 bg-light rounded">
+                                {% if edit_user.profile_picture %}
+                                    <img src="{{ edit_user.profile_picture.url }}" 
+                                         alt="Profile" 
+                                         class="rounded-circle me-3" 
+                                         style="width: 60px; height: 60px; object-fit: cover;">
+                                {% else %}
+                                    <div class="bg-secondary rounded-circle me-3 d-flex align-items-center justify-content-center" 
+                                         style="width: 60px; height: 60px;">
+                                        <i class="bi bi-person text-white" style="font-size: 1.5rem;"></i>
+                                    </div>
+                                {% endif %}
+                                <div>
+                                    <h5 class="mb-1">{{ edit_user.get_full_name|default:edit_user.username }}</h5>
+                                    <p class="text-muted mb-1">{{ edit_user.email }}</p>
+                                    <small class="text-muted">
+                                        Joined {{ edit_user.created_at|date:"M d, Y" }} 
+                                        ({{ edit_user.created_at|timesince }} ago)
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Edit Form -->
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <!-- Basic Information -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="first_name" class="form-label">First Name</label>
+                                <input type="text" class="form-control" id="first_name" name="first_name" 
+                                       value="{{ edit_user.first_name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="last_name" class="form-label">Last Name</label>
+                                <input type="text" class="form-control" id="last_name" name="last_name" 
+                                       value="{{ edit_user.last_name }}" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="email" class="form-label">Email Address</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       value="{{ edit_user.email }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="role" class="form-label">Role</label>
+                                <select class="form-select" id="role" name="role" required>
+                                    <option value="student" {% if edit_user.role == 'student' %}selected{% endif %}>Student</option>
+                                    <option value="instructor" {% if edit_user.role == 'instructor' %}selected{% endif %}>Instructor</option>
+                                    {% if request.user.is_superuser %}
+                                        <option value="admin" {% if edit_user.role == 'admin' %}selected{% endif %}>Admin</option>
+                                    {% endif %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Instructor Verification (only for instructors) -->
+                        {% if edit_user.is_instructor %}
+                        <div class="row mb-4" id="instructorVerification">
+                            <div class="col-12">
+                                <div class="card border-info">
+                                    <div class="card-header bg-info text-white">
+                                        <h6 class="mb-0">
+                                            <i class="bi bi-shield-check"></i> Instructor Verification
+                                        </h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <label for="verification_status" class="form-label">Verification Status</label>
+                                                <select class="form-select" id="verification_status" name="verification_status">
+                                                    <option value="pending" {% if edit_user.verification_status == 'pending' %}selected{% endif %}>
+                                                        Pending Review
+                                                    </option>
+                                                    <option value="verified" {% if edit_user.verification_status == 'verified' %}selected{% endif %}>
+                                                        Verified
+                                                    </option>
+                                                    <option value="action_required" {% if edit_user.verification_status == 'action_required' %}selected{% endif %}>
+                                                        Action Required
+                                                    </option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="row mt-3">
+                                            <div class="col-12">
+                                                <label for="admin_notes" class="form-label">
+                                                    Admin Notes
+                                                    <small class="text-muted">(Required when setting to "Action Required")</small>
+                                                </label>
+                                                <textarea class="form-control" id="admin_notes" name="admin_notes" rows="4" 
+                                                          placeholder="Provide feedback for the instructor...">{{ edit_user.admin_notes|default:'' }}</textarea>
+                                                <small class="text-muted">
+                                                    These notes will be shown to the instructor if verification requires action.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- User Bio (readonly for admin) -->
+                        {% if edit_user.bio %}
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <label class="form-label">User Biography</label>
+                                <div class="form-control" style="height: auto; min-height: 100px; background-color: #f8f9fa;" readonly>
+                                    {{ edit_user.bio|linebreaks }}
+                                </div>
+                                <small class="text-muted">User's biography (read-only)</small>
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Account Status -->
+                        <div class="row mb-4">
+                            <div class="col-12">
+                                <div class="card border-secondary">
+                                    <div class="card-header">
+                                        <h6 class="mb-0">
+                                            <i class="bi bi-shield-lock"></i> Account Status
+                                        </h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center">
+                                            <div class="me-3">
+                                                {% if edit_user.is_active %}
+                                                    <span class="badge bg-success" style="background-color: #28a745 !important;">
+                                                        <i class="bi bi-check-circle"></i> Active
+                                                    </span>
+                                                {% else %}
+                                                    <span class="badge bg-danger">
+                                                        <i class="bi bi-x-circle"></i> Blocked
+                                                    </span>
+                                                {% endif %}
+                                            </div>
+                                            <div>
+                                                <p class="mb-1">
+                                                    {% if edit_user.is_active %}
+                                                        This user can log in and access the platform.
+                                                    {% else %}
+                                                        This user is blocked and cannot log in.
+                                                    {% endif %}
+                                                </p>
+                                                <small class="text-muted">
+                                                    Use the Block/Unblock button in the user list to change this status.
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit Buttons -->
+                        <div class="row">
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between">
+                                    <a href="{% url 'admin_users' %}" class="btn btn-outline-secondary">
+                                        <i class="bi bi-arrow-left"></i> Cancel
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="bi bi-check-circle"></i> Save Changes
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- JavaScript for form validation -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const roleSelect = document.getElementById('role');
+    const verificationSection = document.getElementById('instructorVerification');
+    const verificationStatus = document.getElementById('verification_status');
+    const adminNotes = document.getElementById('admin_notes');
+    
+    // Show/hide instructor verification section based on role
+    function toggleVerificationSection() {
+        if (roleSelect.value === 'instructor') {
+            if (verificationSection) {
+                verificationSection.style.display = 'block';
+            }
+        } else {
+            if (verificationSection) {
+                verificationSection.style.display = 'none';
+            }
+        }
+    }
+    
+    // Validate admin notes when status is "action_required"
+    function validateAdminNotes() {
+        if (verificationStatus && verificationStatus.value === 'action_required') {
+            adminNotes.required = true;
+            adminNotes.parentElement.querySelector('label').innerHTML = 
+                'Admin Notes <span class="text-danger">*</span> <small class="text-muted">(Required when setting to "Action Required")</small>';
+        } else {
+            adminNotes.required = false;
+            adminNotes.parentElement.querySelector('label').innerHTML = 
+                'Admin Notes <small class="text-muted">(Required when setting to "Action Required")</small>';
+        }
+    }
+    
+    // Event listeners
+    if (roleSelect) {
+        roleSelect.addEventListener('change', toggleVerificationSection);
+        toggleVerificationSection(); // Initial call
+    }
+    
+    if (verificationStatus) {
+        verificationStatus.addEventListener('change', validateAdminNotes);
+        validateAdminNotes(); // Initial call
+    }
+    
+    // Form submission validation
+    document.querySelector('form').addEventListener('submit', function(e) {
+        if (verificationStatus && verificationStatus.value === 'action_required' && 
+            adminNotes && !adminNotes.value.trim()) {
+            e.preventDefault();
+            alert('Admin notes are required when setting verification status to "Action Required"');
+            adminNotes.focus();
+        }
+    });
+});
+</script>
+{% endblock %}

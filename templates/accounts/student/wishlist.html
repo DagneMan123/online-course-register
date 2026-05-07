@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+
+{% block title %}Wishlist - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="mb-2">
+                <i class="bi bi-heart-fill text-danger"></i> Wishlist
+            </h1>
+            <p class="text-muted">Courses you've saved for later</p>
+        </div>
+    </div>
+
+    {% if wishlist_items %}
+        <div class="row">
+            {% for item in wishlist_items %}
+                <div class="col-md-6 col-lg-4 mb-4" id="wishlist-item-{{ item.course.id }}">
+                    <div class="card h-100 border-0 shadow-sm course-card">
+                        <!-- Course Thumbnail -->
+                        <div class="position-relative" style="height: 200px; overflow: hidden;">
+                            {% if item.course.thumbnail %}
+                                <img src="{{ item.course.thumbnail.url }}" 
+                                     alt="{{ item.course.title }}" 
+                                     class="course-thumbnail"
+                                     style="width: 100%; height: 100%; object-fit: cover;">
+                            {% else %}
+                                <div class="d-flex align-items-center justify-content-center h-100" 
+                                     style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                                    <i class="bi bi-book-half" style="font-size: 3.5rem; color: rgba(255,255,255,0.3);"></i>
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="card-body d-flex flex-column">
+                            <!-- Wishlist Badge -->
+                            <div class="mb-2">
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-heart-fill"></i> Saved
+                                </span>
+                            </div>
+                            
+                            <!-- Course Title -->
+                            <h5 class="card-title mb-2">{{ item.course.title }}</h5>
+                            
+                            <!-- Course Description -->
+                            <p class="card-text text-muted small mb-3">
+                                {{ item.course.description|truncatewords:15 }}
+                            </p>
+                            
+                            <!-- Metadata -->
+                            <div class="mb-3">
+                                <small class="text-muted d-block mb-1">
+                                    <i class="bi bi-person"></i> {{ item.course.instructor.get_full_name }}
+                                </small>
+                                <small class="text-muted d-block mb-1">
+                                    <i class="bi bi-collection"></i> {{ item.course.lessons.count }} lesson{{ item.course.lessons.count|pluralize }}
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="bi bi-clock"></i> Added {{ item.added_at|timesince }} ago
+                                </small>
+                            </div>
+                            
+                            <!-- Price -->
+                            <div class="mb-3">
+                                {% if item.course.price_type == 'paid' %}
+                                    <span class="badge bg-success fs-6">${{ item.course.price }}</span>
+                                {% else %}
+                                    <span class="badge bg-info fs-6">Free</span>
+                                {% endif %}
+                            </div>
+                            
+                            <!-- Actions -->
+                            <div class="d-flex gap-2 mt-auto">
+                                <a href="{% url 'course_detail' item.course.slug %}" class="btn btn-primary flex-grow-1">
+                                    <i class="bi bi-eye"></i> View Course
+                                </a>
+                                <button class="btn btn-outline-danger remove-wishlist-btn" 
+                                        data-course-id="{{ item.course.id }}"
+                                        data-course-title="{{ item.course.title }}"
+                                        title="Remove from wishlist">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <!-- Empty State - Professional & Centered -->
+        <div class="row justify-content-center">
+            <div class="col-lg-6">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body text-center py-5">
+                        <!-- Friendly Illustration -->
+                        <div class="mb-4" style="font-size: 5rem; color: #e2e8f0;">
+                            <i class="bi bi-heart"></i>
+                        </div>
+                        
+                        <!-- Empty State Message -->
+                        <h3 class="mb-3">Your Wishlist is Empty</h3>
+                        <p class="text-muted mb-4" style="max-width: 450px; margin: 0 auto;">
+                            Save courses you're interested in to your wishlist and access them anytime. Start exploring our course catalog!
+                        </p>
+                        
+                        <!-- CTA Button -->
+                        <a href="{% url 'student_course_catalog' %}" class="btn btn-primary btn-lg">
+                            <i class="bi bi-compass"></i> Browse Course Catalog
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Toast Notification -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div id="wishlistToast" class="toast align-items-center text-white border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body" id="wishlistToastMessage">
+                <!-- Message will be inserted here -->
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .course-card {
+        transition: all 0.3s ease;
+        overflow: hidden;
+    }
+    
+    .course-card:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15) !important;
+    }
+    
+    .course-thumbnail {
+        transition: transform 0.3s ease;
+    }
+    
+    .course-card:hover .course-thumbnail {
+        transform: scale(1.05);
+    }
+    
+    .remove-wishlist-btn {
+        transition: all 0.3s ease;
+    }
+    
+    .remove-wishlist-btn:hover {
+        transform: scale(1.1);
+    }
+    
+    .card-title {
+        font-weight: 600;
+        color: #1e293b;
+        line-height: 1.4;
+    }
+    
+    .btn {
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    
+    .btn-primary {
+        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+        border: none;
+    }
+    
+    .btn-primary:hover {
+        background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    }
+    
+    .badge {
+        font-size: 0.75rem;
+        padding: 0.4rem 0.8rem;
+        font-weight: 600;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Get CSRF token
+    const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
+                      document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+    
+    // Handle remove from wishlist
+    document.querySelectorAll('.remove-wishlist-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const courseId = this.dataset.courseId;
+            const courseTitle = this.dataset.courseTitle;
+            const card = document.getElementById(`wishlist-item-${courseId}`);
+            
+            if (!confirm(`Remove "${courseTitle}" from your wishlist?`)) {
+                return;
+            }
+            
+            // Disable button
+            this.disabled = true;
+            
+            // Send AJAX request
+            fetch(`/wishlist/remove/${courseId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken,
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'same-origin'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Fade out and remove card
+                    card.style.transition = 'opacity 0.3s ease';
+                    card.style.opacity = '0';
+                    
+                    setTimeout(() => {
+                        card.remove();
+                        
+                        // Check if wishlist is now empty
+                        const remainingItems = document.querySelectorAll('[id^="wishlist-item-"]');
+                        if (remainingItems.length === 0) {
+                            // Reload page to show empty state
+                            window.location.reload();
+                        }
+                    }, 300);
+                    
+                    // Show success toast
+                    showToast(data.message, 'success');
+                } else {
+                    // Re-enable button
+                    this.disabled = false;
+                    showToast(data.message || 'Failed to remove from wishlist', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                this.disabled = false;
+                showToast('An error occurred. Please try again.', 'danger');
+            });
+        });
+    });
+    
+    // Show toast notification
+    function showToast(message, type = 'success') {
+        const toast = document.getElementById('wishlistToast');
+        const toastMessage = document.getElementById('wishlistToastMessage');
+        
+        // Set message
+        toastMessage.textContent = message;
+        
+        // Set color based on type
+        toast.className = 'toast align-items-center text-white border-0';
+        if (type === 'success') {
+            toast.classList.add('bg-success');
+        } else if (type === 'danger') {
+            toast.classList.add('bg-danger');
+        } else {
+            toast.classList.add('bg-info');
+        }
+        
+        // Show toast
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+    }
+});
+</script>
+{% endblock %}

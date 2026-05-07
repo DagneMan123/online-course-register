@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit Course - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <div class="row">
+        <div class="col-md-8">
+            <!-- Course Information -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pencil"></i> Course Information
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label for="title" class="form-label">Course Title</label>
+                            <input type="text" class="form-control" id="title" name="title" value="{{ course.title }}" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Course Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="5" required>{{ course.description }}</textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="category" class="form-label">Category</label>
+                                <select class="form-select" id="category" name="category">
+                                    <option value="">Select a category</option>
+                                    {% for category in categories %}
+                                        <option value="{{ category.id }}" {% if category.id == course.category.id %}selected{% endif %}>
+                                            {{ category.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="price_type" class="form-label">Price Type</label>
+                                <select class="form-select" id="price_type" name="price_type" onchange="togglePrice()">
+                                    <option value="free" {% if course.price_type == 'free' %}selected{% endif %}>Free</option>
+                                    <option value="paid" {% if course.price_type == 'paid' %}selected{% endif %}>Paid</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3" id="priceField" style="display: {% if course.price_type == 'paid' %}block{% else %}none{% endif %};">
+                            <label for="price" class="form-label">Price ($)</label>
+                            <input type="number" class="form-control" id="price" name="price" step="0.01" min="0" value="{{ course.price }}">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="thumbnail" class="form-label">Course Thumbnail</label>
+                            {% if course.thumbnail %}
+                                <div class="mb-2">
+                                    <img src="{{ course.thumbnail.url }}" style="max-width: 200px; border-radius: 8px;">
+                                </div>
+                            {% endif %}
+                            <input type="file" class="form-control" id="thumbnail" name="thumbnail" accept="image/*">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Save Changes
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Lessons Management -->
+            <div class="card mb-4">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="bi bi-list-check"></i> Lessons ({{ lessons.count }})
+                    </h5>
+                    <a href="{% url 'add_lesson' course.id %}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-plus-circle"></i> Add Lesson
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if lessons %}
+                        <div class="list-group">
+                            {% for lesson in lessons %}
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">{{ lesson.order }}. {{ lesson.title }}</h6>
+                                            <small class="text-muted">
+                                                <i class="bi bi-file-type-{{ lesson.content_type }}"></i> 
+                                                {{ lesson.get_content_type_display }} • {{ lesson.duration_minutes }} min
+                                            </small>
+                                        </div>
+                                        <div>
+                                            <a href="{% url 'edit_lesson' lesson.id %}" class="btn btn-sm btn-info">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <form method="post" action="{% url 'delete_lesson' lesson.id %}" style="display: inline;" onsubmit="return confirm('Delete this lesson?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-danger">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="alert alert-info mb-0">
+                            <i class="bi bi-info-circle"></i> No lessons yet. 
+                            <a href="{% url 'add_lesson' course.id %}" class="alert-link">Add your first lesson</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Course Status -->
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">
+                        <i class="bi bi-info-circle"></i> Course Status
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        <strong>Current Status:</strong>
+                        {% if course.status == 'published' %}
+                            <span class="badge bg-success">Published</span>
+                        {% elif course.status == 'draft' %}
+                            <span class="badge bg-warning">Draft</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ course.get_status_display }}</span>
+                        {% endif %}
+                    </p>
+                    
+                    {% if course.status == 'draft' and lessons.count > 0 %}
+                        <form method="get" action="{% url 'publish_course' course.id %}">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-circle"></i> Publish Course
+                            </button>
+                        </form>
+                    {% elif course.status == 'draft' %}
+                        <div class="alert alert-warning mb-0">
+                            <i class="bi bi-exclamation-triangle"></i> Add at least one lesson before publishing.
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Course Stats -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">
+                        <i class="bi bi-graph-up"></i> Course Statistics
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        <strong>Students Enrolled:</strong><br>
+                        <span class="badge bg-primary" style="font-size: 1rem;">{{ course.student_count }}</span>
+                    </p>
+                    <p class="mb-2">
+                        <strong>Total Lessons:</strong><br>
+                        <span class="badge bg-info" style="font-size: 1rem;">{{ course.lesson_count }}</span>
+                    </p>
+                    <p class="mb-0">
+                        <strong>Revenue:</strong><br>
+                        <span class="badge bg-success" style="font-size: 1rem;">${{ course.total_revenue }}</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Enrolled Students -->
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">
+                        <i class="bi bi-people"></i> Enrolled Students
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    {% if enrolled_students %}
+                        <div class="list-group list-group-flush">
+                            {% for enrollment in enrolled_students|slice:":5" %}
+                                <div class="list-group-item">
+                                    <small>
+                                        <strong>{{ enrollment.student.get_full_name|default:enrollment.student.username }}</strong><br>
+                                        Progress: {{ enrollment.progress_percentage }}%
+                                    </small>
+                                </div>
+                            {% endfor %}
+                        </div>
+                        {% if enrolled_students.count > 5 %}
+                            <div class="p-3 text-center">
+                                <small class="text-muted">+{{ enrolled_students.count|add:"-5" }} more students</small>
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        <div class="p-3">
+                            <small class="text-muted">No students enrolled yet</small>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function togglePrice() {
+    const priceType = document.getElementById('price_type').value;
+    const priceField = document.getElementById('priceField');
+    priceField.style.display = priceType === 'paid' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

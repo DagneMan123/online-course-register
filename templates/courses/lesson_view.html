@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ lesson.title }} - {{ course.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4 mb-5">
+    <div class="row">
+        <!-- Main Content -->
+        <div class="col-lg-9">
+            <div class="card mb-4 shadow-sm border-0">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h4 class="mb-1 fw-bold">
+                                {% if progress.is_completed %}
+                                    <span class="text-success me-2">✅</span>
+                                {% endif %}
+                                {{ lesson.title }}
+                            </h4>
+                            <small class="text-muted">{{ course.title }}</small>
+                        </div>
+                        <div>
+                            <span class="badge bg-primary px-3 py-2 text-uppercase">
+                                {{ lesson.content_type }} | {{ lesson.duration_minutes }} min
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <!-- Video Content -->
+                    {% if lesson.content_type == 'video' %}
+                        {% if lesson.video_file %}
+                            <!-- Direct Video Upload (HTML5 Player) -->
+                            <div class="mb-4">
+                                <video id="lessonVideo" class="w-100 shadow rounded" controls controlsList="nodownload" oncontextmenu="return false;">
+                                    <source src="{{ lesson.video_file.url }}" type="video/mp4">
+                                    <source src="{{ lesson.video_file.url }}" type="video/webm">
+                                    <source src="{{ lesson.video_file.url }}" type="video/ogg">
+                                    Your browser does not support the video tag.
+                                </video>
+                            </div>
+                            <div id="videoActions" class="mb-4" style="display: none;">
+                                <div class="alert alert-success d-flex justify-content-between align-items-center border-0 shadow-sm">
+                                    <span><i class="bi bi-check-circle-fill me-2"></i><strong>Lesson watched!</strong> Mark it complete to proceed.</span>
+                                    <button class="btn btn-success shadow-sm" onclick="markLessonComplete()">Mark Complete</button>
+                                </div>
+                            </div>
+                        {% elif lesson.video_url %}
+                            <!-- YouTube/Vimeo Embed (Legacy) -->
+                            <div class="ratio ratio-16x9 mb-4 shadow rounded overflow-hidden">
+                                <iframe id="lessonVideo" src="{{ embed_url }}" frameborder="0" allowfullscreen></iframe>
+                            </div>
+                            <div id="videoActions" class="mb-4" style="display: none;">
+                                <div class="alert alert-success d-flex justify-content-between align-items-center border-0 shadow-sm">
+                                    <span><i class="bi bi-check-circle-fill me-2"></i><strong>Lesson watched!</strong> Mark it complete to proceed.</span>
+                                    <button class="btn btn-success shadow-sm" onclick="markLessonComplete()">Mark Complete</button>
+                                </div>
+                            </div>
+                        {% endif %}
+                    {% endif %}
+
+                    <!-- PDF Content -->
+                    {% if lesson.content_type == 'pdf' and lesson.pdf_file %}
+                        <div class="alert alert-info d-flex justify-content-between align-items-center border-0 mb-4 shadow-sm">
+                            <div>
+                                <i class="bi bi-file-earmark-pdf-fill me-2 fs-5"></i>
+                                <strong>Reading Material:</strong> Please study the attached PDF.
+                            </div>
+                            <a href="{{ lesson.pdf_file.url }}" class="btn btn-primary btn-sm" target="_blank">Download PDF</a>
+                        </div>
+                        <div class="text-center mb-4">
+                            {% if not progress.is_completed %}
+                                <button class="btn btn-success btn-lg px-5 shadow-sm" onclick="markLessonComplete()">Mark as Finished Reading</button>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    <!-- Text Content -->
+                    {% if lesson.content_type == 'text' and lesson.text_content %}
+                        <div class="p-4 mb-4 bg-light rounded border">{{ lesson.text_content|safe }}</div>
+                        <div class="text-center mb-4">
+                            <button class="btn btn-success px-5" onclick="markLessonComplete()">I've Read This</button>
+                        </div>
+                    {% endif %}
+
+                    <!-- Lesson Description -->
+                    {% if lesson.description %}
+                        <div class="alert alert-light border-0 bg-light p-4 mt-3">
+                            <h6 class="fw-bold text-dark">About this lesson:</h6>
+                            <p class="mb-0 text-muted">{{ lesson.description }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quiz Section -->
+            {% if lesson.quiz %}
+                <div class="card border-0 shadow-sm mb-5">
+                    <div class="card-header text-white p-3" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0;">
+                        <h5 class="mb-0"><i class="bi bi-patch-question-fill me-2"></i> Knowledge Check</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        <p class="text-muted mb-4">Pass: <strong>70%</strong> | Questions: <strong>{{ lesson.quiz.questions.count }}</strong></p>
+                        
+                        <form method="post" id="quizForm" action="{% url 'take_quiz' lesson.id %}">
+                            {% csrf_token %}
+                            {% for question in lesson.quiz.questions.all %}
+                                <div class="mb-4 p-4 border rounded bg-white shadow-sm">
+                                    <h6 class="fw-bold mb-3 text-dark">{{ forloop.counter }}. {{ question.text }}</h6>
+                                    <div class="ms-2">
+                                        {% for option in question.options.all %}
+                                            <div class="form-check custom-radio mb-3 p-2 rounded hover-bg">
+                                                <input class="form-check-input question-input" type="radio" 
+                                                       name="question_{{ question.id }}" value="{{ option.id }}" 
+                                                       id="opt_{{ option.id }}" required>
+                                                <label class="form-check-label d-flex align-items-center" for="opt_{{ option.id }}">
+                                                    <span class="choice-letter me-3">
+                                                        {% if forloop.counter == 1 %}A{% elif forloop.counter == 2 %}B{% elif forloop.counter == 3 %}C{% else %}D{% endif %}
+                                                    </span>
+                                                    <span class="choice-text">{{ option.text }}</span>
+                                                </label>
+                                            </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            {% endfor %}
+                            <div class="d-grid mt-4">
+                                <button type="submit" class="btn btn-primary btn-lg fw-bold shadow-sm">
+                                    <i class="bi bi-check-circle me-2"></i>Submit Quiz Answers
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-3">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 fw-bold">Overall Progress</div>
+                <div class="card-body">
+                    <div class="progress mb-3" style="height: 12px; border-radius: 10px;">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: {{ enrollment.progress_percentage }}%"></div>
+                    </div>
+                    <div class="text-center">
+                        <span class="h4 fw-bold text-primary">{{ enrollment.progress_percentage }}%</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3 fw-bold">Course Curriculum</div>
+                <div class="list-group list-group-flush overflow-auto" style="max-height: 400px;">
+                    {% for l in lessons %}
+                        <a href="{% url 'lesson_view' course.slug l.id %}" 
+                           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if l.id == lesson.id %}active{% endif %}">
+                            <span class="small">{{ forloop.counter }}. {{ l.title|truncatechars:25 }}</span>
+                            {% if l.id in completed_lesson_ids %}<i class="bi bi-check-circle-fill text-success"></i>{% endif %}
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Mark Lesson as Complete via AJAX
+    function markLessonComplete() {
+        fetch("{% url 'mark_lesson_complete' lesson.id %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                alert('Success: Lesson marked as complete!');
+                window.location.reload();
+            }
+        })
+        .catch(err => console.error("Error:", err));
+    }
+
+    // Auto-detect video end
+    document.addEventListener('DOMContentLoaded', function() {
+        const videoElement = document.getElementById('lessonVideo');
+        const actions = document.getElementById('videoActions');
+        
+        if (videoElement && actions) {
+            // Check if it's an HTML5 video element
+            if (videoElement.tagName === 'VIDEO') {
+                // HTML5 Video - detect when video ends
+                videoElement.addEventListener('ended', function() {
+                    actions.style.display = 'block';
+                });
+                
+                // Also show button when video reaches 90% completion
+                videoElement.addEventListener('timeupdate', function() {
+                    const progress = (videoElement.currentTime / videoElement.duration) * 100;
+                    if (progress >= 90 && actions.style.display === 'none') {
+                        actions.style.display = 'block';
+                    }
+                });
+            } else {
+                // YouTube/Vimeo iframe - use timer (legacy)
+                setTimeout(() => {
+                    actions.style.display = 'block';
+                }, 10000);
+            }
+        }
+
+        // Quiz Progress Tracking
+        const questionInputs = document.querySelectorAll('.question-input');
+        const totalQuestions = parseInt("{{ lesson.quiz.questions.count|default:0 }}");
+
+        questionInputs.forEach(input => {
+            input.addEventListener('change', function() {
+                const answered = document.querySelectorAll('.question-input:checked').length;
+                console.log("Answered: " + answered + "/" + totalQuestions);
+            });
+        });
+    });
+</script>
+
+<style>
+    .progress-bar { background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); }
+    .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; padding: 12px; }
+    .btn-success { background-color: #28a745; border: none; }
+    .list-group-item.active { background-color: #667eea !important; border-color: #667eea !important; }
+    .custom-radio:hover { background-color: #f8f9fa; cursor: pointer; }
+    .card { border-radius: 12px; }
+    
+    /* Professional Choice Letter Styling */
+    .choice-letter {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 50%;
+        font-weight: bold;
+        font-size: 14px;
+        flex-shrink: 0;
+    }
+    
+    .choice-text {
+        flex: 1;
+        line-height: 1.4;
+    }
+    
+    .hover-bg:hover {
+        background-color: #f8f9fa !important;
+        transition: background-color 0.2s ease;
+    }
+    
+    .form-check-input:checked + .form-check-label .choice-letter {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        transform: scale(1.1);
+        transition: all 0.2s ease;
+    }
+    
+    .custom-radio {
+        border: 1px solid #e9ecef;
+        transition: all 0.2s ease;
+    }
+    
+    .custom-radio:hover {
+        border-color: #667eea;
+        box-shadow: 0 2px 4px rgba(102, 126, 234, 0.1);
+    }
+</style>
+{% endblock %}

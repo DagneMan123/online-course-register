@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ course.title }} - Student Details - Admin - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container-fluid p-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{% url 'admin_portal' %}">Admin Portal</a></li>
+                    <li class="breadcrumb-item"><a href="{% url 'global_performance_report' %}">Performance Report</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Student Details</li>
+                </ol>
+            </nav>
+            <h1 class="mb-2">
+                <i class="bi bi-people"></i> Student Performance Details
+            </h1>
+            <p class="text-muted">Individual student scores and progress for <strong>{{ course.title }}</strong></p>
+        </div>
+        <div class="col-md-4 text-end">
+            <span class="badge badge-role badge-admin">
+                <i class="bi bi-person"></i> Administrator
+            </span>
+        </div>
+    </div>
+
+    <!-- Course Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card text-center border-info">
+                <div class="card-body">
+                    <i class="bi bi-people" style="font-size: 2rem; color: var(--info-color);"></i>
+                    <h3 class="mt-2">{{ total_students }}</h3>
+                    <p class="text-muted mb-0">Total Students</p>
+                    <small class="text-muted">Enrolled in course</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center border-success">
+                <div class="card-body">
+                    <i class="bi bi-check-circle" style="font-size: 2rem; color: var(--success-color);"></i>
+                    <h3 class="mt-2">{{ completed_students }}</h3>
+                    <p class="text-muted mb-0">Completed</p>
+                    <small class="text-muted">{{ completion_rate }}% completion rate</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center border-warning">
+                <div class="card-body">
+                    <i class="bi bi-graph-up" style="font-size: 2rem; color: var(--warning-color);"></i>
+                    <h3 class="mt-2">{{ avg_final_score }}%</h3>
+                    <p class="text-muted mb-0">Average Final Score</p>
+                    <small class="text-muted">Across all students</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card text-center border-primary">
+                <div class="card-body">
+                    <i class="bi bi-person-check" style="font-size: 2rem; color: var(--primary-color);"></i>
+                    <h3 class="mt-2">{{ course.instructor.get_full_name|default:course.instructor.username }}</h3>
+                    <p class="text-muted mb-0">Instructor</p>
+                    <small class="text-muted">{{ course.instructor.email }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Course Information -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-info-circle"></i> Course Information
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-8">
+                    <h6><strong>{{ course.title }}</strong></h6>
+                    <p class="text-muted mb-2">{{ course.description|truncatewords:30 }}</p>
+                    <div class="d-flex gap-3">
+                        <span class="badge bg-info">{{ course.lessons.count }} Lessons</span>
+                        {% if course.category %}
+                            <span class="badge bg-secondary">{{ course.category.name }}</span>
+                        {% endif %}
+                        <span class="badge bg-success">${{ course.price }}</span>
+                    </div>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="{% url 'global_performance_report' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-left"></i> Back to Report
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Students Performance Table -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="bi bi-table"></i> Individual Student Performance
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if students_data %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Status</th>
+                                <th>Final Score</th>
+                                <th>Best Quiz Score</th>
+                                <th>Quiz Attempts</th>
+                                <th>Lesson Progress</th>
+                                <th>Enrolled Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for student_data in students_data %}
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            {% if student_data.student.profile_picture %}
+                                                <img src="{{ student_data.student.profile_picture.url }}" 
+                                                     alt="Profile" 
+                                                     class="rounded-circle me-2" 
+                                                     style="width: 32px; height: 32px; object-fit: cover;">
+                                            {% else %}
+                                                <div class="bg-secondary rounded-circle me-2 d-flex align-items-center justify-content-center" 
+                                                     style="width: 32px; height: 32px;">
+                                                    <i class="bi bi-person text-white"></i>
+                                                </div>
+                                            {% endif %}
+                                            <div>
+                                                <strong>{{ student_data.student.get_full_name|default:student_data.student.username }}</strong>
+                                                <br><small class="text-muted">{{ student_data.student.email }}</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ student_data.status_badge }}">
+                                            {{ student_data.status_text }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 25px;">
+                                            {% if student_data.final_score >= 70 %}
+                                                <div class="progress-bar bg-success" role="progressbar" 
+                                                     style="width: {{ student_data.final_score }}%;" 
+                                                     aria-valuenow="{{ student_data.final_score }}" 
+                                                     aria-valuemin="0" aria-valuemax="100">
+                                                    {{ student_data.final_score }}%
+                                                </div>
+                                            {% elif student_data.final_score >= 50 %}
+                                                <div class="progress-bar bg-warning" role="progressbar" 
+                                                     style="width: {{ student_data.final_score }}%;" 
+                                                     aria-valuenow="{{ student_data.final_score }}" 
+                                                     aria-valuemin="0" aria-valuemax="100">
+                                                    {{ student_data.final_score }}%
+                                                </div>
+                                            {% else %}
+                                                <div class="progress-bar bg-danger" role="progressbar" 
+                                                     style="width: {{ student_data.final_score }}%;" 
+                                                     aria-valuenow="{{ student_data.final_score }}" 
+                                                     aria-valuemin="0" aria-valuemax="100">
+                                                    {{ student_data.final_score }}%
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge {% if student_data.best_quiz_score >= 70 %}bg-success{% elif student_data.best_quiz_score >= 50 %}bg-warning{% else %}bg-danger{% endif %}">
+                                            {{ student_data.best_quiz_score }}%
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary">{{ student_data.total_attempts }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar" role="progressbar" 
+                                                 style="width: {{ student_data.lesson_progress }}%;" 
+                                                 aria-valuenow="{{ student_data.lesson_progress }}" 
+                                                 aria-valuemin="0" aria-valuemax="100">
+                                                {{ student_data.completed_lessons }}/{{ student_data.total_lessons }}
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">{{ student_data.lesson_progress }}%</small>
+                                    </td>
+                                    <td>
+                                        <span class="text-muted">{{ student_data.enrollment.enrolled_at|date:"M d, Y" }}</span>
+                                        <br><small class="text-muted">{{ student_data.enrollment.enrolled_at|timesince }} ago</small>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 3rem; color: #6c757d; opacity: 0.5;"></i>
+                    <h5 class="mt-3 text-muted">No Students Found</h5>
+                    <p class="text-muted">No students are enrolled in this course yet.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Performance Insights -->
+    {% if students_data %}
+    <div class="alert alert-info mt-4">
+        <h6 class="alert-heading">
+            <i class="bi bi-lightbulb"></i> Performance Insights
+        </h6>
+        <ul class="mb-0">
+            <li><strong>Final Score:</strong> Calculated based on quiz performance, lesson completion, and engagement.</li>
+            <li><strong>Best Quiz Score:</strong> Highest score achieved across all quiz attempts for this course.</li>
+            <li><strong>Average Quiz Score:</strong> Mean score across all quiz attempts for this course.</li>
+            <li><strong>Lesson Progress:</strong> Number of completed lessons out of total lessons in the course.</li>
+            <li><strong>Status:</strong> Current enrollment status (Completed, In Progress, Started, etc.).</li>
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

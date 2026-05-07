@@ -1,0 +1,188 @@
+{% extends 'base.html' %}
+
+{% block title %}Certificate - {{ course.title }} - EduFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <!-- Back Button -->
+    <div class="mb-4">
+        <a href="{% url 'student_certificates' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Certificates
+        </a>
+    </div>
+
+    <!-- Certificate Card -->
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <div class="card border-0 shadow-lg certificate-card">
+                <div class="card-body p-5">
+                    <!-- Certificate Header -->
+                    <div class="text-center mb-5">
+                        <div class="certificate-logo mb-4">
+                            <i class="bi bi-award-fill" style="font-size: 4rem; color: #fbbf24;"></i>
+                        </div>
+                        <h1 class="certificate-title mb-2">Certificate of Completion</h1>
+                        <p class="text-muted">This certifies that</p>
+                    </div>
+
+                    <!-- Student Name -->
+                    <div class="text-center mb-4">
+                        <h2 class="student-name">{{ student.get_full_name|default:student.username }}</h2>
+                        <div class="underline"></div>
+                    </div>
+
+                    <!-- Course Details -->
+                    <div class="text-center mb-5">
+                        <p class="mb-3" style="font-size: 1.1rem;">has successfully completed the course</p>
+                        <h3 class="course-title mb-3">{{ course.title }}</h3>
+                        <p class="text-muted mb-4">{{ course.description|truncatewords:20 }}</p>
+                        
+                        <!-- Course Metadata -->
+                        <div class="row justify-content-center">
+                            <div class="col-md-8">
+                                <div class="row text-center">
+                                    <div class="col-md-4 mb-3">
+                                        <small class="text-muted d-block">Instructor</small>
+                                        <strong>{{ course.instructor.get_full_name }}</strong>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <small class="text-muted d-block">Completion Date</small>
+                                        <strong>{{ certificate.issued_at|date:"F d, Y" }}</strong>
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <small class="text-muted d-block">Certificate ID</small>
+                                        <strong>{{ certificate.certificate_number }}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Certificate Footer -->
+                    <div class="text-center">
+                        <div class="row justify-content-center align-items-end">
+                            <div class="col-md-4 text-center">
+                                <div class="signature-line"></div>
+                                <small class="text-muted">EduFlow Platform</small>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <div class="certificate-seal">
+                                    <i class="bi bi-patch-check-fill" style="font-size: 3rem; color: #10b981;"></i>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <div class="signature-line"></div>
+                                <small class="text-muted">{{ course.instructor.get_full_name }}</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="text-center mt-4 mb-5">
+        <button class="btn btn-primary me-3" onclick="window.print()">
+            <i class="bi bi-printer"></i> Print Certificate
+        </button>
+        <button class="btn btn-outline-primary" onclick="downloadCertificate()">
+            <i class="bi bi-download"></i> Download PDF
+        </button>
+    </div>
+</div>
+
+<style>
+    .certificate-card {
+        background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+        border: 3px solid #e5e7eb;
+        position: relative;
+    }
+
+    .certificate-card::before {
+        content: '';
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        right: 20px;
+        bottom: 20px;
+        border: 2px solid #d1d5db;
+        pointer-events: none;
+    }
+
+    .certificate-title {
+        font-family: 'Georgia', serif;
+        color: #1f2937;
+        font-weight: bold;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .student-name {
+        font-family: 'Georgia', serif;
+        color: #1f2937;
+        font-weight: bold;
+        font-size: 2.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .course-title {
+        color: #6366f1;
+        font-weight: 600;
+        font-size: 1.8rem;
+    }
+
+    .underline {
+        width: 300px;
+        height: 2px;
+        background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 100%);
+        margin: 0 auto;
+    }
+
+    .signature-line {
+        width: 150px;
+        height: 1px;
+        background-color: #374151;
+        margin: 0 auto 0.5rem auto;
+    }
+
+    .certificate-seal {
+        margin-bottom: 1rem;
+    }
+
+    /* Print Styles */
+    @media print {
+        .btn, .mb-4 a {
+            display: none !important;
+        }
+        
+        .certificate-card {
+            box-shadow: none !important;
+            border: 2px solid #000 !important;
+        }
+        
+        body {
+            background: white !important;
+        }
+        
+        .container {
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+    }
+
+    /* Decorative Elements */
+    .certificate-card {
+        background-image: 
+            radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.1) 0%, transparent 50%),
+            radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.1) 0%, transparent 50%);
+    }
+</style>
+
+<script>
+    function downloadCertificate() {
+        // In a real implementation, this would generate a PDF
+        alert('PDF download functionality would be implemented here using libraries like jsPDF or server-side PDF generation.');
+    }
+</script>
+{% endblock %}
