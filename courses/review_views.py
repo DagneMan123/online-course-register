@@ -1,23 +1,64 @@
-"""Review and rating views"""
+"""
+Views for course review system
+"""
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_protect
-from django.db.models import Avg, Count
-from .models import Course, Enrollment, Review
+from django.db import IntegrityError
+
 from accounts.decorators import student_required
+from courses.models import Course, Review, Enrollment
+from django.contrib.auth import get_user_model
+
+User = get_user_model()
 
 
 @login_required(login_url='login')
 @student_required
-@csrf_protect
-def submit_review(request, course_id):
-    """Submit a review for a completed course"""
-    course = get_object_or_404(Course, id=course_id, status='published')
+def my_reviews(request):
+    """
+    Display all reviews submitted by the logged-in student.
+    Professional card-based layout with edit/delete options.
+    """
+    reviews = Review.objects.filter(
+        student=request.user
+    ).select_related('course', 'enrollment').order_by('-created_at')
     
-    # Check if student completed the course
+    # Get courses that can be reviewed (completed but not yet reviewed)
+    completed_enrollments = Enrollment.objects.filter(
+        student=request.user,
+        status='completed'
+    ).select_related('course')
+    
+    # Filter out courses that already have reviews
+    reviewed_course_ids = reviews.values_list('course_id', flat=True)
+    courses_to_review = [
+        enrollment for enrollment in completed_enrollments 
+        if enrollment.course.id not in reviewed_course_ids
+    ]
+    
+    context = {
+        'reviews': reviews,
+        'courses_to_review': courses_to_review,
+        'total_reviews': reviews.count(),
+    }
+    
+    return render(request, 'courses/my_reviews.html', context)
+
+
+@login_required(login_url='login')
+@student_required
+@require_http_methods(["GET", "POST"])
+def submit_review(request, course_id):
+    """
+    Submit a review for a completed course.
+    Validates that student has completed the course.
+    """
+    course = get_object_or_404(Course, id=course_id)
+    
+    # Verify student has completed the course
     try:
         enrollment = Enrollment.objects.get(
             student=request.user,
@@ -25,7 +66,7 @@ def submit_review(request, course_id):
             status='completed'
         )
     except Enrollment.DoesNotExist:
-        messages.error(request, 'You can only review courses you have completed.')
+        messages.error(request, '❌ You must complete this course before submitting a review.')
         return redirect('course_detail', slug=course.slug)
     
     # Check if review already exists
@@ -34,43 +75,45 @@ def submit_review(request, course_id):
         course=course
     ).first()
     
+    if existing_review:
+        messages.warning(request, '⚠️ You have already reviewed this course. You can edit your existing review.')
+        return redirect('edit_review', review_id=existing_review.id)
+    
     if request.method == 'POST':
         rating = request.POST.get('rating')
         comment = request.POST.get('comment', '').strip()
         
-        # Validation
+        # Validate rating
         try:
             rating = int(rating)
             if rating < 1 or rating > 5:
-                raise ValueError("Invalid rating")
+                raise ValueError
         except (ValueError, TypeError):
-            messages.error(request, 'Please select a valid rating (1-5 stars).')
-            return redirect('submit_review', course_id=course.id)
+            messages.error(request, '❌ Please select a valid rating (1-5 stars).')
+            return redirect('course_detail', slug=course.slug)
         
-        if existing_review:
-            # Update existing review
-            existing_review.rating = rating
-            existing_review.comment = comment
-            existing_review.save()
-            messages.success(request, 'Your review has been updated successfully!')
-        else:
-            # Create new review
-            Review.objects.create(
+        # Create review
+        try:
+            review = Review.objects.create(
                 student=request.user,
                 course=course,
                 enrollment=enrollment,
                 rating=rating,
                 comment=comment,
-                is_verified=True
+                is_verified=True  # Verified because enrollment is completed
             )
-            messages.success(request, 'Thank you for your review!')
+            
+            messages.success(request, '✅ Thank you for your review! Your feedback helps other students.')
+            return redirect('my_reviews')
         
-        return redirect('course_detail', slug=course.slug)
+        except IntegrityError:
+            messages.error(request, '❌ You have already reviewed this course.')
+            return redirect('course_detail', slug=course.slug)
     
+    # GET request - show review form
     context = {
         'course': course,
         'enrollment': enrollment,
-        'existing_review': existing_review,
     }
     
     return render(request, 'courses/submit_review.html', context)
@@ -78,108 +121,144 @@ def submit_review(request, course_id):
 
 @login_required(login_url='login')
 @student_required
-def course_reviews(request, course_id):
-    """View all reviews for a course"""
-    course = get_object_or_404(Course, id=course_id, status='published')
+@require_http_methods(["GET", "POST"])
+def edit_review(request, review_id):
+    """
+    Edit an existing review.
+    Only the review author can edit.
+    """
+    review = get_object_or_404(Review, id=review_id)
     
-    reviews = course.reviews.all().select_related('student').order_by('-created_at')
+    # Security check: Ensure user owns this review
+    if review.student != request.user:
+        messages.error(request, '❌ You do not have permission to edit this review.')
+        return redirect('my_reviews')
     
-    # Calculate rating statistics
-    rating_stats = course.reviews.aggregate(
-        average=Avg('rating'),
-        total=Count('rating')
-    )
+    if request.method == 'POST':
+        rating = request.POST.get('rating')
+        comment = request.POST.get('comment', '').strip()
+        
+        # Validate rating
+        try:
+            rating = int(rating)
+            if rating < 1 or rating > 5:
+                raise ValueError
+        except (ValueError, TypeError):
+            messages.error(request, '❌ Please select a valid rating (1-5 stars).')
+            return render(request, 'courses/edit_review.html', {'review': review})
+        
+        # Update review
+        review.rating = rating
+        review.comment = comment
+        review.save()
+        
+        messages.success(request, '✅ Your review has been updated successfully!')
+        return redirect('my_reviews')
     
-    # Rating distribution
-    rating_distribution = {}
-    for i in range(1, 6):
-        rating_distribution[i] = course.reviews.filter(rating=i).count()
-    
+    # GET request - show edit form
     context = {
-        'course': course,
-        'reviews': reviews,
-        'rating_stats': rating_stats,
-        'rating_distribution': rating_distribution,
+        'review': review,
+        'course': review.course,
     }
     
-    return render(request, 'courses/course_reviews.html', context)
+    return render(request, 'courses/edit_review.html', context)
 
 
 @login_required(login_url='login')
 @student_required
 @require_http_methods(["POST"])
-@csrf_protect
 def delete_review(request, review_id):
-    """Delete a review (only by the author)"""
-    review = get_object_or_404(Review, id=review_id, student=request.user)
-    course_slug = review.course.slug
+    """
+    Delete a review.
+    Only the review author can delete.
+    """
+    review = get_object_or_404(Review, id=review_id)
+    
+    # Security check: Ensure user owns this review
+    if review.student != request.user:
+        messages.error(request, '❌ You do not have permission to delete this review.')
+        return redirect('my_reviews')
+    
+    course_title = review.course.title
     review.delete()
     
-    messages.success(request, 'Your review has been deleted.')
-    return redirect('course_detail', slug=course_slug)
+    messages.success(request, f'✅ Your review for "{course_title}" has been deleted.')
+    return redirect('my_reviews')
 
 
 @login_required(login_url='login')
 @student_required
-def my_reviews(request):
-    """View all reviews by the current student"""
-    reviews = Review.objects.filter(
-        student=request.user
-    ).select_related('course').order_by('-created_at')
+@require_http_methods(["POST"])
+def quick_review(request, course_id):
+    """
+    Quick AJAX review submission from course detail page.
+    Returns JSON response for seamless UX.
+    """
+    course = get_object_or_404(Course, id=course_id)
     
-    context = {
-        'reviews': reviews,
-        'page_title': 'My Reviews',
-    }
-    
-    return render(request, 'courses/my_reviews.html', context)
-
-
-@login_required(login_url='login')
-@student_required
-def quick_review_ajax(request, course_id):
-    """Quick AJAX review submission"""
-    if request.method != 'POST':
-        return JsonResponse({'success': False, 'error': 'Invalid method'})
-    
+    # Verify student has completed the course
     try:
-        course = get_object_or_404(Course, id=course_id, status='published')
-        
-        # Check if student completed the course
         enrollment = Enrollment.objects.get(
             student=request.user,
             course=course,
             status='completed'
         )
-        
-        rating = int(request.POST.get('rating', 0))
+    except Enrollment.DoesNotExist:
+        return JsonResponse({
+            'success': False,
+            'error': 'You must complete this course before submitting a review.'
+        }, status=403)
+    
+    # Check if review already exists
+    existing_review = Review.objects.filter(
+        student=request.user,
+        course=course
+    ).first()
+    
+    if existing_review:
+        return JsonResponse({
+            'success': False,
+            'error': 'You have already reviewed this course.',
+            'review_id': existing_review.id
+        }, status=400)
+    
+    # Get data from request
+    rating = request.POST.get('rating')
+    comment = request.POST.get('comment', '').strip()
+    
+    # Validate rating
+    try:
+        rating = int(rating)
         if rating < 1 or rating > 5:
-            return JsonResponse({'success': False, 'error': 'Invalid rating'})
-        
-        # Create or update review
-        review, created = Review.objects.update_or_create(
+            raise ValueError
+    except (ValueError, TypeError):
+        return JsonResponse({
+            'success': False,
+            'error': 'Please select a valid rating (1-5 stars).'
+        }, status=400)
+    
+    # Create review
+    try:
+        review = Review.objects.create(
             student=request.user,
             course=course,
-            defaults={
-                'enrollment': enrollment,
-                'rating': rating,
-                'comment': '',
-                'is_verified': True
-            }
+            enrollment=enrollment,
+            rating=rating,
+            comment=comment,
+            is_verified=True
         )
-        
-        # Get updated course stats
-        avg_rating = course.reviews.aggregate(Avg('rating'))['rating__avg']
-        review_count = course.reviews.count()
         
         return JsonResponse({
             'success': True,
-            'message': 'Thank you for your rating!' if created else 'Rating updated!',
-            'average_rating': round(avg_rating, 1) if avg_rating else None,
-            'review_count': review_count
+            'message': 'Thank you for your review!',
+            'review_id': review.id,
+            'rating': review.rating,
+            'comment': review.comment,
+            'created_at': review.created_at.strftime('%B %d, %Y')
         })
-        
-    except Enrollment.DoesNotExist:
-        return JsonResponse({'success': False, 'error': 'You must complete the course to review it'})
-    except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+    
+    except IntegrityError:
+        return JsonResponse({
+            'success': False,
+            'error': 'You have already reviewed this course.'
+        }, status=400)

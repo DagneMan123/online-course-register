@@ -299,18 +299,48 @@ def delete_question(request, question_id):
 @student_required
 @csrf_protect
 def take_quiz(request, lesson_id):
-    """Student takes a quiz with practice mode support"""
+    """Student takes a quiz with practice mode support and attempt limit enforcement"""
     from django.db import transaction
+    from courses.decorators import quiz_access_required
     
+    # SECURITY: Check if student has completed all lessons
     lesson = get_object_or_404(Lesson, id=lesson_id)
-    quiz = get_object_or_404(Quiz, lesson=lesson)
+    course = lesson.course
     
     # Verify student is enrolled
     enrollment = get_object_or_404(
         Enrollment,
         student=request.user,
-        course=lesson.course
+        course=course
     )
+    
+    # CONTENT GATING: Verify all lessons are completed before quiz access
+    total_lessons = course.lessons.count()
+    completed_lessons = LessonProgress.objects.filter(
+        student=request.user,
+        lesson__course=course,
+        is_completed=True
+    ).count()
+    
+    progress_percentage = int((completed_lessons / total_lessons) * 100) if total_lessons > 0 else 0
+    
+    # STRICT SECURITY CHECK: Block access if not 100% complete
+    if progress_percentage < 100:
+        messages.error(
+            request,
+            f'🔒 Quiz Locked: You must complete all lessons before taking the quiz. '
+            f'Progress: {completed_lessons}/{total_lessons} lessons ({progress_percentage}%)'
+        )
+        return redirect('course_detail', slug=course.slug)
+    
+    quiz = get_object_or_404(Quiz, lesson=lesson)
+    
+    # ========== ATTEMPT LIMIT CHECK ==========
+    # Count existing attempts for this student and quiz
+    attempt_count = QuizAttempt.objects.filter(
+        student=request.user,
+        quiz=quiz
+    ).count()
     
     # Check if student has already passed this quiz (for practice mode)
     best_attempt = QuizAttempt.objects.filter(
@@ -321,12 +351,37 @@ def take_quiz(request, lesson_id):
     
     is_practice_mode = best_attempt is not None
     
+    # Calculate remaining attempts
+    remaining_attempts = quiz.max_attempts - attempt_count
+    
+    # If max attempts reached and NOT in practice mode, block access
+    if attempt_count >= quiz.max_attempts and not is_practice_mode:
+        messages.error(
+            request, 
+            f'You have reached the maximum number of attempts ({quiz.max_attempts}) for this quiz. '
+            f'Please contact your instructor if you need additional attempts.'
+        )
+        return redirect('lesson_view', lesson_id=lesson.id)
+    
+    # If in practice mode, allow unlimited attempts
+    if is_practice_mode:
+        remaining_attempts = "Unlimited (Practice Mode)"
+    # ========== END ATTEMPT LIMIT CHECK ==========
+    
     # Get questions (shuffle if enabled)
     questions = list(quiz.questions.all().order_by('order'))
     if quiz.shuffle_questions:
         random.shuffle(questions)
     
     if request.method == 'POST':
+        # SECURITY: Double-check attempt limit on POST (prevent URL bypass)
+        if attempt_count >= quiz.max_attempts and not is_practice_mode:
+            messages.error(
+                request,
+                'You have reached the maximum number of attempts for this quiz.'
+            )
+            return redirect('lesson_view', lesson_id=lesson.id)
+        
         # Check if this is practice mode
         is_practice = request.POST.get('is_practice', 'false') == 'true'
         
@@ -345,6 +400,13 @@ def take_quiz(request, lesson_id):
         # Process answers
         for question in questions:
             selected_option_id = request.POST.get(f'question_{question.id}')
+            time_spent = request.POST.get(f'question_{question.id}_time', 0)
+            
+            # Convert time_spent to integer, default to 0 if invalid
+            try:
+                time_spent = int(time_spent)
+            except (ValueError, TypeError):
+                time_spent = 0
             
             if selected_option_id:
                 try:
@@ -358,21 +420,24 @@ def take_quiz(request, lesson_id):
                         attempt=attempt,
                         question=question,
                         selected_option=selected_option,
-                        is_correct=is_correct
+                        is_correct=is_correct,
+                        time_spent=time_spent
                     )
                 except QuestionOption.DoesNotExist:
                     StudentAnswer.objects.create(
                         attempt=attempt,
                         question=question,
                         selected_option=None,
-                        is_correct=False
+                        is_correct=False,
+                        time_spent=time_spent
                     )
             else:
                 StudentAnswer.objects.create(
                     attempt=attempt,
                     question=question,
                     selected_option=None,
-                    is_correct=False
+                    is_correct=False,
+                    time_spent=time_spent
                 )
         
         # Calculate percentage score
@@ -447,6 +512,9 @@ def take_quiz(request, lesson_id):
         'course': lesson.course,
         'is_practice_mode': is_practice_mode,
         'best_attempt': best_attempt,
+        'attempt_count': attempt_count,
+        'remaining_attempts': remaining_attempts,
+        'max_attempts': quiz.max_attempts,
     }
     return render(request, 'courses/take_quiz.html', context)
 
@@ -1424,3 +1492,144 @@ def view_student_answers(request, attempt_id):
     }
     
     return render(request, 'courses/instructor_view_answers.html', context)
+
+
+
+@login_required(login_url='login')
+@student_required
+@csrf_protect
+def take_final_quiz_direct(request, quiz_id):
+    """
+    Take a final quiz directly by quiz ID
+    Similar to take_quiz but for final exams
+    """
+    from django.db import transaction
+    from django.utils import timezone
+    import random
+    
+    quiz = get_object_or_404(Quiz, id=quiz_id, quiz_type='final', is_active=True)
+    course = quiz.course
+    
+    # Verify enrollment
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify review is submitted
+    try:
+        Review.objects.get(student=request.user, course=course)
+    except Review.DoesNotExist:
+        messages.error(request, 'Please submit your review first.')
+        return redirect('course_completion', slug=course.slug)
+    
+    # Check if student has already passed
+    best_attempt = QuizAttempt.objects.filter(
+        student=request.user,
+        quiz=quiz,
+        is_passed=True
+    ).order_by('-score').first()
+    
+    if best_attempt:
+        messages.info(request, f'You have already passed this quiz with {best_attempt.score}%!')
+        return redirect('course_completion', slug=course.slug)
+    
+    # Check attempt limit
+    current_attempts = QuizAttempt.objects.filter(
+        student=request.user,
+        quiz=quiz
+    ).count()
+    
+    if current_attempts >= quiz.max_attempts:
+        messages.error(request, f'You have reached the maximum number of attempts ({quiz.max_attempts}) for this quiz.')
+        return redirect('course_completion', slug=course.slug)
+    
+    # Get questions
+    questions = list(quiz.questions.all().prefetch_related('options'))
+    
+    if not questions:
+        messages.error(request, 'This quiz has no questions yet.')
+        return redirect('course_completion', slug=course.slug)
+    
+    # Shuffle questions if enabled
+    if quiz.shuffle_questions:
+        random.shuffle(questions)
+    
+    if request.method == 'POST':
+        with transaction.atomic():
+            # Calculate score
+            correct_answers = 0
+            total_questions = len(questions)
+            
+            # Create quiz attempt
+            attempt = QuizAttempt.objects.create(
+                student=request.user,
+                quiz=quiz,
+                score=0,  # Will update after calculation
+                is_passed=False  # Will update after calculation
+            )
+            
+            # Process answers
+            for question in questions:
+                selected_option_id = request.POST.get(f'question_{question.id}')
+                
+                if selected_option_id:
+                    try:
+                        selected_option = QuestionOption.objects.get(id=selected_option_id, question=question)
+                        is_correct = selected_option.is_correct
+                        
+                        if is_correct:
+                            correct_answers += 1
+                        
+                        # Get time spent on this question
+                        time_spent = request.POST.get(f'question_{question.id}_time', 0)
+                        try:
+                            time_spent = int(time_spent)
+                        except (ValueError, TypeError):
+                            time_spent = 0
+                        
+                        # Save student answer
+                        StudentAnswer.objects.create(
+                            attempt=attempt,
+                            question=question,
+                            selected_option=selected_option,
+                            is_correct=is_correct,
+                            time_spent=time_spent
+                        )
+                    except QuestionOption.DoesNotExist:
+                        pass
+            
+            # Calculate final score
+            score = int((correct_answers / total_questions) * 100) if total_questions > 0 else 0
+            is_passed = score >= quiz.passing_score
+            
+            # Update attempt
+            attempt.score = score
+            attempt.is_passed = is_passed
+            attempt.save()
+            
+            # If passed, mark enrollment as completed
+            if is_passed and enrollment.status != 'completed':
+                enrollment.status = 'completed'
+                enrollment.completed_at = timezone.now()
+                enrollment.save()
+                
+                # Generate certificate
+                from courses.models import Certificate
+                Certificate.objects.get_or_create(
+                    student=request.user,
+                    course=course,
+                    enrollment=enrollment
+                )
+            
+            # Redirect to results
+            return redirect('quiz_results', attempt_id=attempt.id)
+    
+    # GET request - show quiz
+    context = {
+        'quiz': quiz,
+        'course': course,
+        'questions': questions,
+        'current_attempts': current_attempts,
+        'is_practice_mode': False,
+        'is_final_quiz': True,
+    }
+    
+    return render(request, 'courses/take_quiz.html', context)

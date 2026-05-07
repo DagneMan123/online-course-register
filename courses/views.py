@@ -160,8 +160,8 @@ def lesson_view(request, slug, lesson_id):
         is_completed=True
     ).values_list('lesson_id', flat=True)
     
-    # Convert video URL to embed format if needed (for display only)
-    embed_url = lesson.video_url  # Use URL directly as provided
+    # Video URL is already in embed format (converted by model save method)
+    embed_url = lesson.video_url
     
     context = {
         'course': course,
@@ -251,28 +251,47 @@ def mark_lesson_complete(request, lesson_id):
         # Get updated enrollment data (may have been updated by signal)
         enrollment.refresh_from_db()
         
+        # Calculate lesson completion stats
+        total_lessons = lesson.course.lessons.count()
+        completed_lessons = LessonProgress.objects.filter(
+            student=request.user,
+            lesson__course=lesson.course,
+            is_completed=True
+        ).count()
+        
         # Check if course was completed and certificate generated
         course_completed = enrollment.status == 'completed'
         certificate_generated = False
+        certificate_id = None
         
         if course_completed:
             from courses.models import Certificate
-            certificate_generated = Certificate.objects.filter(
+            certificate = Certificate.objects.filter(
                 student=request.user,
                 course=lesson.course
-            ).exists()
+            ).first()
+            
+            if certificate:
+                certificate_generated = True
+                certificate_id = certificate.id
+        
+        # Check if this was the last lesson to be completed
+        is_last_lesson = (completed_lessons == total_lessons) and not course_completed
     
     return JsonResponse({
-        'success': True, 
-        'progress': enrollment.progress_percentage,
+        'success': True,
+        'lesson_id': lesson.id,
+        'progress_percentage': enrollment.progress_percentage,
+        'completed_lessons': completed_lessons,
+        'total_lessons': total_lessons,
         'course_completed': course_completed,
         'certificate_generated': certificate_generated,
+        'certificate_id': certificate_id,
+        'is_last_lesson': is_last_lesson,
         'message': 'Course completed successfully!' if course_completed else 'Lesson completed successfully!'
     })
 
 
-@login_required(login_url='login')
-@instructor_required
 @login_required(login_url='login')
 @verified_instructor_required
 def create_course(request):
@@ -508,10 +527,8 @@ def edit_course(request, course_id):
 
 
 @login_required(login_url='login')
-@verified_instructor_required
-@csrf_protect
 @login_required(login_url='login')
-@instructor_required
+@verified_instructor_required
 @csrf_protect
 @require_http_methods(["POST"])
 def delete_course(request, course_id):
@@ -658,8 +675,6 @@ def edit_lesson(request, lesson_id):
     return render(request, 'courses/edit_lesson.html', {'lesson': lesson})
 
 
-@login_required(login_url='login')
-@instructor_required
 @login_required(login_url='login')
 @verified_instructor_required
 @csrf_protect
@@ -971,3 +986,236 @@ def debug_quiz_generation(request, lesson_id):
         debug_info['api_connection'] = 'library_missing'
     
     return JsonResponse(debug_info, json_dumps_params={'indent': 2})
+
+
+
+@login_required(login_url='login')
+@student_required
+@require_http_methods(["POST"])
+def complete_course(request, slug):
+    """
+    Mark course as ready for completion - redirects to review & quiz page
+    Only available when progress is 100%
+    """
+    course = get_object_or_404(Course, slug=slug, status='published')
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify all lessons are completed
+    if enrollment.progress_percentage < 100:
+        messages.error(request, 'Please complete all lessons before finishing the course.')
+        return redirect('course_detail', slug=slug)
+    
+    # Redirect to completion page (review & quiz)
+    return redirect('course_completion', slug=slug)
+
+
+@login_required(login_url='login')
+@student_required
+def course_completion(request, slug):
+    """
+    Course completion page - Review & Quiz
+    Shows review form and final quiz (quiz hidden until review submitted)
+    """
+    from courses.models import Review, Quiz, QuizAttempt
+    
+    course = get_object_or_404(Course, slug=slug, status='published')
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify all lessons are completed
+    if enrollment.progress_percentage < 100:
+        messages.warning(request, 'Please complete all lessons first.')
+        return redirect('course_detail', slug=slug)
+    
+    # Check if review exists
+    try:
+        review = Review.objects.get(student=request.user, course=course)
+        has_review = True
+    except Review.DoesNotExist:
+        review = None
+        has_review = False
+    
+    # Get final quiz (if exists)
+    final_quiz = Quiz.objects.filter(course=course, quiz_type='final').first()
+    
+    # Check quiz status
+    has_passed_quiz = False
+    quiz_score = None
+    quiz_attempts = 0
+    best_score = None
+    
+    if final_quiz:
+        # Get best passing attempt
+        best_attempt = QuizAttempt.objects.filter(
+            student=request.user,
+            quiz=final_quiz,
+            is_passed=True
+        ).order_by('-score').first()
+        
+        if best_attempt:
+            has_passed_quiz = True
+            quiz_score = best_attempt.score
+        
+        # Count all attempts
+        quiz_attempts = QuizAttempt.objects.filter(
+            student=request.user,
+            quiz=final_quiz
+        ).count()
+        
+        # Get best score (even if not passed)
+        best_attempt_any = QuizAttempt.objects.filter(
+            student=request.user,
+            quiz=final_quiz
+        ).order_by('-score').first()
+        
+        if best_attempt_any:
+            best_score = best_attempt_any.score
+    
+    context = {
+        'course': course,
+        'enrollment': enrollment,
+        'has_review': has_review,
+        'review': review,
+        'final_quiz': final_quiz,
+        'has_passed_quiz': has_passed_quiz,
+        'quiz_score': quiz_score,
+        'quiz_attempts': quiz_attempts,
+        'best_score': best_score,
+    }
+    
+    return render(request, 'courses/course_completion.html', context)
+
+
+@login_required(login_url='login')
+@student_required
+@require_http_methods(["POST"])
+def submit_completion_review(request, course_id):
+    """
+    Submit review from course completion page
+    Redirects back to completion page to unlock quiz
+    """
+    from courses.models import Review
+    from django.db import IntegrityError
+    
+    course = get_object_or_404(Course, id=course_id, status='published')
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify course is ready for completion
+    if enrollment.progress_percentage < 100:
+        messages.error(request, 'Please complete all lessons first.')
+        return redirect('course_detail', slug=course.slug)
+    
+    # Get rating and comment
+    rating = request.POST.get('rating')
+    comment = request.POST.get('comment', '').strip()
+    
+    # Validate rating
+    try:
+        rating = int(rating)
+        if rating < 1 or rating > 5:
+            raise ValueError
+    except (ValueError, TypeError):
+        messages.error(request, 'Please select a valid rating (1-5 stars).')
+        return redirect('course_completion', slug=course.slug)
+    
+    # Create review
+    try:
+        review = Review.objects.create(
+            student=request.user,
+            course=course,
+            enrollment=enrollment,
+            rating=rating,
+            comment=comment,
+            is_verified=True
+        )
+        
+        messages.success(request, '✅ Thank you for your review! You can now take the final quiz.')
+        return redirect('course_completion', slug=course.slug)
+    
+    except IntegrityError:
+        messages.error(request, 'You have already reviewed this course.')
+        return redirect('course_completion', slug=course.slug)
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect('course_completion', slug=course.slug)
+
+
+
+@login_required(login_url='login')
+@student_required
+def take_final_quiz(request, slug):
+    """
+    Take the final quiz for course completion
+    Redirects to regular quiz taking view
+    """
+    from courses.models import Quiz
+    
+    course = get_object_or_404(Course, slug=slug, status='published')
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify review is submitted
+    try:
+        from courses.models import Review
+        Review.objects.get(student=request.user, course=course)
+    except Review.DoesNotExist:
+        messages.error(request, 'Please submit your review first to unlock the final quiz.')
+        return redirect('course_completion', slug=slug)
+    
+    # Get final quiz
+    final_quiz = Quiz.objects.filter(course=course, quiz_type='final').first()
+    
+    if not final_quiz:
+        messages.error(request, 'No final quiz available for this course.')
+        return redirect('course_completion', slug=slug)
+    
+    # Redirect to quiz taking view (we'll need to modify take_quiz to support final quizzes)
+    return redirect('take_final_quiz_direct', quiz_id=final_quiz.id)
+
+
+
+@login_required(login_url='login')
+@student_required
+@require_http_methods(["POST"])
+def mark_course_complete(request, slug):
+    """
+    Mark course as completed when student clicks 'Mark Complete' button
+    Only available when progress is 100%
+    """
+    from django.utils import timezone
+    
+    course = get_object_or_404(Course, slug=slug, status='published')
+    enrollment = get_object_or_404(Enrollment, student=request.user, course=course)
+    
+    # Verify all lessons are completed (100% progress)
+    if enrollment.progress_percentage < 100:
+        return JsonResponse({
+            'success': False,
+            'message': 'Please complete all lessons first. Current progress: {}%'.format(enrollment.progress_percentage)
+        }, status=400)
+    
+    # Check if already completed
+    if enrollment.status == 'completed':
+        return JsonResponse({
+            'success': True,
+            'message': 'Course already marked as complete',
+            'already_completed': True
+        })
+    
+    # Mark as completed
+    enrollment.status = 'completed'
+    enrollment.completed_at = timezone.now()
+    enrollment.save()
+    
+    # Generate certificate if eligible
+    from courses.models import Certificate
+    certificate, created = Certificate.objects.get_or_create(
+        student=request.user,
+        course=course,
+        enrollment=enrollment
+    )
+    
+    return JsonResponse({
+        'success': True,
+        'message': 'Course marked as complete successfully!',
+        'certificate_id': certificate.id if certificate else None,
+        'completed_at': enrollment.completed_at.isoformat() if enrollment.completed_at else None
+    })

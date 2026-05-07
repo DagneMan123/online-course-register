@@ -420,8 +420,101 @@ class Lesson(models.Model):
     def __str__(self):
         return f"{self.course.title} - {self.title}"
     
+    def get_youtube_embed_url(self):
+        """
+        Extract YouTube video ID and return embed URL.
+        Handles various YouTube URL formats:
+        - https://www.youtube.com/watch?v=VIDEO_ID
+        - https://youtu.be/VIDEO_ID
+        - https://www.youtube.com/embed/VIDEO_ID
+        - https://www.youtube-nocookie.com/embed/VIDEO_ID
+        """
+        import re
+        
+        if not self.video_url:
+            return None
+        
+        # YouTube URL patterns
+        youtube_patterns = [
+            r'(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})',
+            r'(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([a-zA-Z0-9_-]{11})',
+            r'(?:https?:\/\/)?youtu\.be\/([a-zA-Z0-9_-]{11})',
+            r'(?:https?:\/\/)?(?:www\.)?youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{11})',
+        ]
+        
+        # Try each pattern
+        for pattern in youtube_patterns:
+            match = re.search(pattern, self.video_url)
+            if match:
+                video_id = match.group(1)
+                # Return privacy-enhanced embed URL
+                return f"https://www.youtube-nocookie.com/embed/{video_id}"
+        
+        # If no YouTube pattern matches, check for Vimeo
+        vimeo_pattern = r'(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)'
+        vimeo_match = re.search(vimeo_pattern, self.video_url)
+        if vimeo_match:
+            video_id = vimeo_match.group(1)
+            return f"https://player.vimeo.com/video/{video_id}"
+        
+        # If already an embed URL, return as is
+        if '/embed/' in self.video_url or 'player.vimeo.com' in self.video_url:
+            return self.video_url
+        
+        # Return None if no valid video URL found
+        return None
+    
+    def get_video_platform(self):
+        """Detect video platform (YouTube or Vimeo)"""
+        if not self.video_url:
+            return None
+        
+        if 'youtube.com' in self.video_url or 'youtu.be' in self.video_url or 'youtube-nocookie.com' in self.video_url:
+            return 'youtube'
+        elif 'vimeo.com' in self.video_url:
+            return 'vimeo'
+        
+        return 'unknown'
+    
     def save(self, *args, **kwargs):
-        """Save lesson without URL conversion - use URL as provided"""
+        """
+        Save lesson with automatic URL conversion to embed format.
+        Converts YouTube and Vimeo URLs to embed format before saving to database.
+        """
+        import re
+        
+        # Only convert if video_url is provided and not empty
+        if self.video_url and self.video_url.strip():
+            # YouTube URL patterns
+            youtube_patterns = [
+                r'(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})',
+                r'(?:https?:\/\/)?youtu\.be\/([a-zA-Z0-9_-]{11})',
+            ]
+            
+            # Try to match YouTube patterns
+            converted = False
+            for pattern in youtube_patterns:
+                match = re.search(pattern, self.video_url)
+                if match:
+                    video_id = match.group(1)
+                    # Convert to privacy-enhanced embed URL
+                    self.video_url = f"https://www.youtube-nocookie.com/embed/{video_id}"
+                    converted = True
+                    break
+            
+            # If not YouTube, check for Vimeo
+            if not converted:
+                vimeo_pattern = r'(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)'
+                vimeo_match = re.search(vimeo_pattern, self.video_url)
+                if vimeo_match:
+                    video_id = vimeo_match.group(1)
+                    # Convert to Vimeo embed URL
+                    self.video_url = f"https://player.vimeo.com/video/{video_id}"
+                    converted = True
+            
+            # If already an embed URL, leave it as is
+            # (youtube-nocookie.com/embed/ or player.vimeo.com/video/)
+        
         super().save(*args, **kwargs)
 
 
@@ -817,6 +910,11 @@ class QuizAttempt(models.Model):
         help_text='Whether student passed the quiz'
     )
     attempted_at = models.DateTimeField(auto_now_add=True)
+    teacher_feedback = models.TextField(
+        blank=True,
+        null=True,
+        help_text='Instructor feedback on this quiz attempt'
+    )
     
     class Meta:
         ordering = ['-attempted_at']
@@ -851,6 +949,10 @@ class StudentAnswer(models.Model):
     )
     is_correct = models.BooleanField(
         help_text='Whether answer is correct'
+    )
+    time_spent = models.PositiveIntegerField(
+        default=0,
+        help_text='Time spent on this question in seconds'
     )
     
     class Meta:

@@ -51,6 +51,11 @@
                         {% endif %}
                     {% endif %}
                 </div>
+                
+                <!-- Hidden data for JavaScript -->
+                <div id="userData" style="display: none;" 
+                     data-is-instructor="{% if user.is_instructor %}true{% else %}false{% endif %}"
+                     data-courses-url="{% url 'instructor_my_courses' %}"></div>
             </div>
         </div>
     </div>
@@ -69,25 +74,29 @@
 
 <script>
     // Auto-redirect for deleted course pages
-    {% if user.is_instructor %}
-    if (window.location.pathname.includes('/courses/course/')) {
-        // Show redirect message
-        document.getElementById('redirectMessage').style.display = 'block';
+    const userDataEl = document.getElementById('userData');
+    if (userDataEl) {
+        const isInstructor = userDataEl.getAttribute('data-is-instructor') === 'true';
+        const coursesUrl = userDataEl.getAttribute('data-courses-url');
         
-        // Countdown
-        let seconds = 3;
-        const countdownEl = document.getElementById('countdown');
-        
-        const interval = setInterval(() => {
-            seconds--;
-            countdownEl.textContent = seconds;
+        if (isInstructor && window.location.pathname.includes('/courses/course/')) {
+            // Show redirect message
+            document.getElementById('redirectMessage').style.display = 'block';
             
-            if (seconds <= 0) {
-                clearInterval(interval);
-                window.location.href = "{% url 'instructor_my_courses' %}";
-            }
-        }, 1000);
+            // Countdown
+            let seconds = 3;
+            const countdownEl = document.getElementById('countdown');
+            
+            const interval = setInterval(() => {
+                seconds--;
+                countdownEl.textContent = seconds;
+                
+                if (seconds <= 0) {
+                    clearInterval(interval);
+                    window.location.href = coursesUrl;
+                }
+            }, 1000);
+        }
     }
-    {% endif %}
 </script>
 {% endblock %}

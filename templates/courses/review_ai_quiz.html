@@ -83,10 +83,10 @@
                                     <!-- Options -->
                                     <div class="ms-4 mt-3">
                                         {% for option in question.options.all|dictsort:"order" %}
-                                            <div class="mb-3 p-3 rounded" style="background-color: {% if option.is_correct %}#ecfdf5{% else %}#f8f9fa{% endif %}; border-left: 4px solid {% if option.is_correct %}#10b981{% else %}#dee2e6{% endif %};">
+                                            <div class="mb-3 p-3 rounded option-box {% if option.is_correct %}option-correct{% else %}option-incorrect{% endif %}">
                                                 <div class="d-flex align-items-start">
                                                     <div class="me-3">
-                                                        <span class="badge" style="background-color: {% if option.is_correct %}#10b981{% else %}#6c757d{% endif %};">
+                                                        <span class="badge option-badge {% if option.is_correct %}badge-correct{% else %}badge-incorrect{% endif %}">
                                                             {{ option.get_letter_display }}
                                                         </span>
                                                     </div>
@@ -160,6 +160,29 @@
 .badge {
     font-size: 0.75rem;
     padding: 0.35rem 0.6rem;
+}
+
+/* Option box styling */
+.option-box {
+    border-left: 4px solid;
+}
+
+.option-correct {
+    background-color: #ecfdf5;
+    border-left-color: #10b981;
+}
+
+.option-incorrect {
+    background-color: #f8f9fa;
+    border-left-color: #dee2e6;
+}
+
+.badge-correct {
+    background-color: #10b981;
+}
+
+.badge-incorrect {
+    background-color: #6c757d;
 }
 </style>
 {% endblock %}

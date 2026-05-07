@@ -46,9 +46,16 @@
                                 </div>
                             </div>
                         {% elif lesson.video_url %}
-                            <!-- YouTube/Vimeo Embed (Legacy) -->
-                            <div class="ratio ratio-16x9 mb-4 shadow rounded overflow-hidden">
-                                <iframe id="lessonVideo" src="{{ embed_url }}" frameborder="0" allowfullscreen></iframe>
+                            <!-- YouTube/Vimeo Embed with Error 153 Fix -->
+                            <div class="responsive-video-container mb-4">
+                                <iframe 
+                                    id="lessonVideo" 
+                                    src="{{ embed_url }}" 
+                                    frameborder="0" 
+                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                                    referrerpolicy="strict-origin-when-cross-origin"
+                                    allowfullscreen>
+                                </iframe>
                             </div>
                             <div id="videoActions" class="mb-4" style="display: none;">
                                 <div class="alert alert-success d-flex justify-content-between align-items-center border-0 shadow-sm">
@@ -141,7 +148,7 @@
                 <div class="card-header bg-white py-3 fw-bold">Overall Progress</div>
                 <div class="card-body">
                     <div class="progress mb-3" style="height: 12px; border-radius: 10px;">
-                        <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: {{ enrollment.progress_percentage }}%"></div>
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" data-progress="{{ enrollment.progress_percentage }}" style="width: 0%"></div>
                     </div>
                     <div class="text-center">
                         <span class="h4 fw-bold text-primary">{{ enrollment.progress_percentage }}%</span>
@@ -166,6 +173,15 @@
 </div>
 
 <script>
+    // Set progress bar width from data attribute
+    document.addEventListener('DOMContentLoaded', function() {
+        const progressBar = document.querySelector('.progress-bar[data-progress]');
+        if (progressBar) {
+            const progress = progressBar.getAttribute('data-progress');
+            progressBar.style.width = progress + '%';
+        }
+    });
+
     // Mark Lesson as Complete via AJAX
     function markLessonComplete() {
         fetch("{% url 'mark_lesson_complete' lesson.id %}", {
@@ -215,7 +231,7 @@
 
         // Quiz Progress Tracking
         const questionInputs = document.querySelectorAll('.question-input');
-        const totalQuestions = parseInt("{{ lesson.quiz.questions.count|default:0 }}");
+        const totalQuestions = parseInt("{{ lesson.quiz.questions.count|default:'0' }}");
 
         questionInputs.forEach(input => {
             input.addEventListener('change', function() {
@@ -233,6 +249,27 @@
     .list-group-item.active { background-color: #667eea !important; border-color: #667eea !important; }
     .custom-radio:hover { background-color: #f8f9fa; cursor: pointer; }
     .card { border-radius: 12px; }
+    
+    /* Responsive Video Container - Prevents Error 153 and ensures mobile compatibility */
+    .responsive-video-container {
+        position: relative;
+        width: 100%;
+        padding-bottom: 56.25%; /* 16:9 aspect ratio (9/16 = 0.5625) */
+        height: 0;
+        overflow: hidden;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    
+    .responsive-video-container iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border: none;
+        border-radius: 12px;
+    }
     
     /* Professional Choice Letter Styling */
     .choice-letter {

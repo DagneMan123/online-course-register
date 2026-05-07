@@ -3,31 +3,79 @@
 {% block title %}Quiz Analytics - {{ lesson.title }} - EduFlow{% endblock %}
 
 {% block content %}
+{% csrf_token %}
 <div class="container-fluid py-4">
-    <!-- Header -->
-    <div class="mb-4">
-        <div class="d-flex justify-content-between align-items-center">
+    <!-- Premium Header Section -->
+    <div class="mb-5">
+        <!-- Title and Export Buttons Row -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
             <div>
-                <h1 class="mb-1">
+                <h1 class="mb-2" style="font-size: 1.75rem; font-weight: 700; color: #1e293b; font-family: 'Inter', sans-serif;">
                     <i class="bi bi-graph-up"></i> Professional Quiz Analytics
                 </h1>
-                <p class="text-muted">{{ lesson.title }} - {{ course.title }}</p>
-                {% if mastery_based %}
-                    <div class="alert alert-info alert-sm d-inline-flex align-items-center">
-                        <i class="bi bi-trophy me-2"></i>
-                        <small><strong>Mastery-Based:</strong> Analytics calculated using each student's best attempt only</small>
-                    </div>
-                {% endif %}
+                <p class="text-muted mb-0" style="font-size: 0.875rem; color: #64748b;">
+                    {{ lesson.title }} - {{ course.title }}
+                </p>
             </div>
-            <div class="d-flex gap-2">
-                <a href="{% url 'manage_quiz_questions' quiz.id %}" class="btn btn-outline-secondary">
-                    <i class="bi bi-pencil"></i> Edit Quiz
-                </a>
-                <a href="{% url 'instructor_dashboard' %}" class="btn btn-primary">
-                    <i class="bi bi-arrow-left"></i> Back to Dashboard
-                </a>
+            <div class="d-flex gap-2 align-items-center">
+                <!-- Modern Ghost Buttons for Export -->
+                <button class="btn-ghost btn-ghost-primary" data-url="{% url 'instructor_dashboard' %}" onclick="window.location.href=this.getAttribute('data-url');">
+                    <i class="bi bi-table"></i>
+                    <span>View All Results</span>
+                </button>
+                <button class="btn-ghost btn-ghost-danger" onclick="alert('PDF export coming soon!');">
+                    <i class="bi bi-file-pdf"></i>
+                    <span>PDF</span>
+                </button>
+                <button class="btn-ghost btn-ghost-success" onclick="alert('Excel export coming soon!');">
+                    <i class="bi bi-file-excel"></i>
+                    <span>Excel</span>
+                </button>
             </div>
         </div>
+
+        <!-- Premium Metric Cards - Flexbox Layout -->
+        <div class="premium-metrics-container">
+            <!-- Average Class Score Card -->
+            <div class="premium-metric-card">
+                <div class="metric-number-wrapper metric-bg-blue">
+                    <span class="metric-number">{{ average_score|floatformat:1 }}%</span>
+                </div>
+                <div class="metric-label">Average Class Score</div>
+                <div class="metric-sublabel">
+                    <i class="bi bi-trophy"></i> Best Scores Only
+                </div>
+            </div>
+
+            <!-- Pass Rate Card -->
+            <div class="premium-metric-card">
+                <div class="metric-number-wrapper metric-bg-green">
+                    <span class="metric-number">{{ pass_rate|floatformat:1 }}%</span>
+                </div>
+                <div class="metric-label">Pass Rate</div>
+                <div class="metric-sublabel">
+                    <i class="bi bi-check-circle"></i> Based on best attempts
+                </div>
+            </div>
+
+            <!-- Total Attempts Card -->
+            <div class="premium-metric-card">
+                <div class="metric-number-wrapper metric-bg-purple">
+                    <span class="metric-number">{{ total_attempts }}</span>
+                </div>
+                <div class="metric-label">Total Attempts</div>
+                <div class="metric-sublabel">
+                    <i class="bi bi-clock-history"></i> All time
+                </div>
+            </div>
+        </div>
+
+        {% if mastery_based %}
+        <div class="alert alert-info mt-3" style="border: none; border-radius: 12px; background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); color: #1e40af; padding: 1rem 1.25rem;">
+            <i class="bi bi-trophy me-2"></i>
+            <strong>Mastery-Based Analytics:</strong> All metrics are calculated using each student's best attempt only.
+        </div>
+        {% endif %}
     </div>
 
     <!-- Professional Metrics Row -->
@@ -249,12 +297,7 @@
                                             <td>
                                                 <div class="d-flex align-items-center">
                                                     <div class="progress flex-grow-1 me-2" style="height: 20px; min-width: 100px;">
-                                                        <div class="progress-bar 
-                                                            {% if stat.accuracy >= 80 %}bg-success
-                                                            {% elif stat.accuracy >= 60 %}bg-info
-                                                            {% elif stat.accuracy >= 40 %}bg-warning
-                                                            {% else %}bg-danger{% endif %}" 
-                                                             style="width: {{ stat.accuracy }}%">
+                                                        <div class="progress-bar {% if stat.accuracy >= 80 %}bg-success{% elif stat.accuracy >= 60 %}bg-info{% elif stat.accuracy >= 40 %}bg-warning{% else %}bg-danger{% endif %}" data-width="{{ stat.accuracy }}" style="width: 0%">
                                                             {{ stat.accuracy }}%
                                                         </div>
                                                     </div>
@@ -358,24 +401,236 @@
 </div>
 
 <style>
+/* ========== GOOGLE FONTS - INTER ========== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* ========== FORCE OVERRIDE ALL STYLES WITH !important ========== */
+
+/* Premium Metrics Container - HIGHLY SPECIFIC */
+div.container-fluid div.premium-metrics-container,
+.premium-metrics-container {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 1.5rem !important;
+    margin-bottom: 2rem !important;
+    flex-wrap: wrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+}
+
+/* Premium Metric Card - FORCE STYLES */
+div.premium-metrics-container div.premium-metric-card,
+.premium-metric-card {
+    flex: 1 1 0 !important;
+    min-width: 250px !important;
+    max-width: 400px !important;
+    background: #ffffff !important;
+    border-radius: 12px !important;
+    padding: 2rem 1.5rem !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    text-align: center !important;
+    border: 1px solid #f1f5f9 !important;
+    margin: 0 !important;
+}
+
+div.premium-metrics-container div.premium-metric-card:hover,
+.premium-metric-card:hover {
+    transform: translateY(-4px) !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.02) !important;
+}
+
+/* Metric Number Wrapper - FORCE BACKGROUND */
+div.premium-metric-card div.metric-number-wrapper,
+.metric-number-wrapper {
+    display: inline-block !important;
+    padding: 1rem 2rem !important;
+    border-radius: 12px !important;
+    margin-bottom: 1rem !important;
+}
+
+/* Metric Number - FORCE TYPOGRAPHY */
+div.metric-number-wrapper span.metric-number,
+.metric-number {
+    font-size: 2rem !important;
+    font-weight: 700 !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    line-height: 1 !important;
+    display: block !important;
+}
+
+/* Colored Backgrounds - FORCE GRADIENTS */
+div.metric-number-wrapper.metric-bg-blue,
+.metric-bg-blue {
+    background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%) !important;
+    color: #1e40af !important;
+}
+
+div.metric-number-wrapper.metric-bg-green,
+.metric-bg-green {
+    background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%) !important;
+    color: #065f46 !important;
+}
+
+div.metric-number-wrapper.metric-bg-purple,
+.metric-bg-purple {
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%) !important;
+    color: #3730a3 !important;
+}
+
+/* Metric Label - FORCE TYPOGRAPHY */
+div.premium-metric-card div.metric-label,
+.metric-label {
+    font-size: 0.875rem !important;
+    font-weight: 600 !important;
+    color: #1e293b !important;
+    margin-bottom: 0.5rem !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    line-height: 1.4 !important;
+}
+
+/* Metric Sublabel - FORCE TYPOGRAPHY */
+div.premium-metric-card div.metric-sublabel,
+.metric-sublabel {
+    font-size: 0.8125rem !important;
+    font-weight: 400 !important;
+    color: #64748b !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    line-height: 1.4 !important;
+}
+
+div.metric-sublabel i,
+.metric-sublabel i {
+    font-size: 0.75rem !important;
+    margin-right: 0.25rem !important;
+}
+
+/* ========== GHOST BUTTONS - FORCE STYLES ========== */
+button.btn-ghost,
+.btn-ghost {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.5rem !important;
+    padding: 0.625rem 1rem !important;
+    font-size: 0.875rem !important;
+    font-weight: 500 !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    border-radius: 8px !important;
+    border: 2px solid transparent !important;
+    background: transparent !important;
+    cursor: pointer !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    text-decoration: none !important;
+}
+
+button.btn-ghost i,
+.btn-ghost i {
+    font-size: 1rem !important;
+}
+
+button.btn-ghost:hover,
+.btn-ghost:hover {
+    transform: translateY(-1px) !important;
+    text-decoration: none !important;
+}
+
+/* Primary Ghost Button */
+button.btn-ghost.btn-ghost-primary,
+.btn-ghost-primary {
+    color: #3b82f6 !important;
+    border-color: #3b82f6 !important;
+}
+
+button.btn-ghost.btn-ghost-primary:hover,
+.btn-ghost-primary:hover {
+    background: #3b82f6 !important;
+    color: white !important;
+}
+
+/* Danger Ghost Button */
+button.btn-ghost.btn-ghost-danger,
+.btn-ghost-danger {
+    color: #ef4444 !important;
+    border-color: #ef4444 !important;
+}
+
+button.btn-ghost.btn-ghost-danger:hover,
+.btn-ghost-danger:hover {
+    background: #ef4444 !important;
+    color: white !important;
+}
+
+/* Success Ghost Button */
+button.btn-ghost.btn-ghost-success,
+.btn-ghost-success {
+    color: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+button.btn-ghost.btn-ghost-success:hover,
+.btn-ghost-success:hover {
+    background: #22c55e !important;
+    color: white !important;
+}
+
+/* ========== HEADER TITLE STYLING ========== */
+div.container-fluid h1,
+.container-fluid h1 {
+    font-size: 1.75rem !important;
+    font-weight: 700 !important;
+    color: #1e293b !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    margin-bottom: 0.5rem !important;
+}
+
+/* ========== RESPONSIVE DESIGN ========== */
+@media (max-width: 768px) {
+    div.premium-metrics-container,
+    .premium-metrics-container {
+        flex-direction: column !important;
+    }
+    
+    div.premium-metric-card,
+    .premium-metric-card {
+        min-width: 100% !important;
+        max-width: 100% !important;
+    }
+    
+    span.metric-number,
+    .metric-number {
+        font-size: 1.75rem !important;
+    }
+    
+    button.btn-ghost span,
+    .btn-ghost span {
+        display: none !important;
+    }
+    
+    button.btn-ghost,
+    .btn-ghost {
+        padding: 0.625rem !important;
+    }
+}
+
+/* ========== EXISTING STYLES - PRESERVED ========== */
 .metric-card {
-    transition: transform 0.2s, box-shadow 0.2s;
+    transition: transform 0.2s, box-shadow 0.2s !important;
 }
 
 .metric-card:hover {
-    transform: translateY(-3px);
+    transform: translateY(-3px) !important;
     box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15) !important;
 }
 
 .metric-icon {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-size: 1.5rem;
+    width: 50px !important;
+    height: 50px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: white !important;
+    font-size: 1.5rem !important;
 }
 
 .bg-primary { background-color: #667eea !important; }
@@ -384,17 +639,17 @@
 .bg-warning { background-color: #ffc107 !important; }
 
 .avatar-circle {
-    width: 35px;
-    height: 35px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    font-weight: bold;
-    font-size: 14px;
-    text-transform: uppercase;
+    width: 35px !important;
+    height: 35px !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: white !important;
+    font-weight: bold !important;
+    font-size: 14px !important;
+    text-transform: uppercase !important;
 }
 
 .table-success {
@@ -402,43 +657,76 @@
 }
 
 .alert-sm {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.875rem;
+    padding: 0.5rem 0.75rem !important;
+    font-size: 0.875rem !important;
 }
 
 .progress {
-    border-radius: 10px;
+    border-radius: 10px !important;
 }
 
 .progress-bar {
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 600;
+    border-radius: 10px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
 }
 
 .badge {
-    font-size: 0.75em;
+    font-size: 0.75em !important;
 }
 
 .card-header {
-    border-bottom: 1px solid rgba(0,0,0,.125);
+    border-bottom: 1px solid rgba(0,0,0,.125) !important;
 }
 
 .table th {
-    border-top: none;
-    font-weight: 600;
-    color: #495057;
-    font-size: 0.875rem;
+    border-top: none !important;
+    font-weight: 600 !important;
+    color: #495057 !important;
+    font-size: 0.875rem !important;
 }
 
 .table td {
-    vertical-align: middle;
-    border-color: #f1f3f4;
+    vertical-align: middle !important;
+    border-color: #f1f3f4 !important;
 }
 
 .btn-sm {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
+    padding: 0.25rem 0.5rem !important;
+    font-size: 0.875rem !important;
+}
+
+/* ========== FIX ALIGNMENT ISSUES ========== */
+/* Force parent container to use flexbox with top alignment */
+div.row.mb-4,
+.row.mb-4 {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+}
+
+/* Remove extra margins from first children */
+div.row > div:first-child > *:first-child,
+.row > [class*='col-'] > *:first-child {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+}
+
+/* Ensure cards start at same height */
+div.row > div > div.card:first-child,
+.row > [class*='col-'] > .card:first-child {
+    margin-top: 0 !important;
 }
 </style>
+
+<script>
+// Set progress bar widths from data attributes
+document.addEventListener('DOMContentLoaded', function() {
+    const progressBars = document.querySelectorAll('.progress-bar[data-width]');
+    progressBars.forEach(bar => {
+        const width = bar.getAttribute('data-width');
+        bar.style.width = width + '%';
+    });
+});
+</script>
 {% endblock %}

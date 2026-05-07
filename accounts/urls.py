@@ -28,6 +28,8 @@ urlpatterns = [
     path('instructor/analytics/export/', views.export_analytics_csv, name='export_analytics_csv'),
     path('instructor/analytics/export-quiz/', views.export_instructor_analytics, name='export_instructor_analytics'),
     path('instructor/analytics/quiz-drilldown/<int:student_id>/<int:course_id>/', views.quiz_drilldown, name='quiz_drilldown'),
+    path('instructor/analytics/quiz-drilldown/<int:student_id>/<int:course_id>/export-pdf/', views.export_quiz_drilldown_pdf, name='export_quiz_drilldown_pdf'),
+    path('instructor/quiz-attempt/<int:attempt_id>/save-feedback/', views.save_quiz_feedback, name='save_quiz_feedback'),
     path('instructor/export/performance-pdf/', views.export_quiz_performance_pdf, name='export_performance_pdf'),
     path('instructor/export/performance-excel/', views.export_quiz_performance_excel, name='export_performance_excel'),
     path('instructor/finance/', views.instructor_finance, name='instructor_finance'),
@@ -46,6 +48,14 @@ urlpatterns = [
     path('admin/course-approvals/', views.admin_course_approvals, name='admin_course_approvals'),
     path('admin/audit-logs/', views.admin_audit_logs, name='admin_audit_logs'),
     path('admin/audit-logs/export/', views.export_audit_logs_csv, name='export_audit_logs_csv'),
+    path('admin/audit-logs/delete/<int:log_id>/', views.delete_audit_log, name='delete_audit_log'),
+    path('admin/audit-logs/clear-all/', views.clear_all_audit_logs, name='clear_all_audit_logs'),
+    
+    # View As Mode (Admin Testing)
+    path('admin/view-as/student/', views.view_as_student, name='view_as_student'),
+    path('admin/view-as/instructor/', views.view_as_instructor, name='view_as_instructor'),
+    path('admin/view-as/exit/', views.exit_view_as, name='exit_view_as'),
+    
     path('admin/performance-report/', views.global_performance_report, name='global_performance_report'),
     path('admin/course/<int:course_id>/students/', views.course_students_detail, name='course_students_detail'),
     

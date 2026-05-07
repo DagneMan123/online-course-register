@@ -58,3 +58,23 @@ def unread_notifications(request):
             'unread_notifications_count': 0,
             'unread_notifications': [],
         }
+
+
+def view_as_mode(request):
+    """
+    Add 'View As' mode status to template context.
+    Makes is_viewing_as and viewing_as_role available in all templates.
+    """
+    if request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff):
+        is_viewing_as = hasattr(request.user, 'is_viewing_as') and request.user.is_viewing_as
+        viewing_as_role = getattr(request.user, 'viewing_as_role', None)
+        
+        return {
+            'is_viewing_as': is_viewing_as,
+            'viewing_as_role': viewing_as_role,
+        }
+    else:
+        return {
+            'is_viewing_as': False,
+            'viewing_as_role': None,
+        }

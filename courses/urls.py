@@ -18,10 +18,10 @@ urlpatterns = [
     
     # Review views
     path('course/<int:course_id>/review/', review_views.submit_review, name='submit_review'),
-    path('course/<int:course_id>/reviews/', review_views.course_reviews, name='course_reviews'),
+    path('review/<int:review_id>/edit/', review_views.edit_review, name='edit_review'),
     path('review/<int:review_id>/delete/', review_views.delete_review, name='delete_review'),
     path('reviews/my/', review_views.my_reviews, name='my_reviews'),
-    path('course/<int:course_id>/quick-review/', review_views.quick_review_ajax, name='quick_review_ajax'),
+    path('course/<int:course_id>/quick-review/', review_views.quick_review, name='quick_review'),
     
     # Instructor views
     path('create/', views.create_course, name='create_course'),

@@ -1,227 +1,241 @@
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}Review Course - {{ course.title }} - EduFlow{% endblock %}
+{% block title %}Write Review - {{ course.title }} - EduFlow{% endblock %}
 
 {% block content %}
-<div class="container mt-5">
+<div class="container mt-4 mb-5">
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">
-                        <i class="bi bi-star"></i> Review Course
-                    </h4>
-                </div>
-                <div class="card-body">
-                    <!-- Course Info -->
-                    <div class="row mb-4">
-                        <div class="col-md-3">
-                            {% if course.thumbnail %}
-                                <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" class="img-fluid rounded">
-                            {% else %}
-                                <div class="bg-gradient-primary text-white d-flex align-items-center justify-content-center rounded" style="height: 120px;">
-                                    <i class="bi bi-book" style="font-size: 2rem;"></i>
-                                </div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-9">
-                            <h5>{{ course.title }}</h5>
-                            <p class="text-muted">{{ course.description|truncatewords:20 }}</p>
-                            <p class="mb-0">
-                                <strong>Instructor:</strong> {{ course.instructor.get_full_name|default:course.instructor.username }}<br>
-                                <strong>Completed:</strong> {{ enrollment.completed_at|date:"M d, Y" }}
+        <div class="col-lg-8">
+            <!-- Back Button -->
+            <a href="{% url 'my_reviews' %}" class="btn btn-outline-secondary mb-3">
+                <i class="bi bi-arrow-left me-2"></i>Back to My Reviews
+            </a>
+
+            <!-- Course Info Card -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center">
+                        {% if course.thumbnail %}
+                            <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" 
+                                 class="rounded me-3" style="width: 80px; height: 80px; object-fit: cover;">
+                        {% else %}
+                            <div class="bg-primary text-white rounded me-3 d-flex align-items-center justify-content-center" 
+                                 style="width: 80px; height: 80px; font-size: 32px;">
+                                <i class="bi bi-book"></i>
+                            </div>
+                        {% endif %}
+                        <div>
+                            <h4 class="mb-1">{{ course.title }}</h4>
+                            <p class="text-muted mb-1">
+                                <i class="bi bi-person me-1"></i>{{ course.instructor.get_full_name }}
                             </p>
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle me-1"></i>Completed
+                            </span>
                         </div>
                     </div>
+                </div>
+            </div>
 
-                    <!-- Review Form -->
+            <!-- Review Form Card -->
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="mb-0">
+                        <i class="bi bi-star-fill me-2"></i>Write Your Review
+                    </h5>
+                </div>
+                <div class="card-body p-4">
                     <form method="post" id="reviewForm">
                         {% csrf_token %}
-                        
-                        <!-- Rating Selection -->
+
+                        <!-- Star Rating -->
                         <div class="mb-4">
-                            <label class="form-label">
-                                <strong>Your Rating <span class="text-danger">*</span></strong>
+                            <label class="form-label fw-bold">
+                                Rating <span class="text-danger">*</span>
                             </label>
-                            <div class="star-rating mb-2">
-                                {% for i in "12345" %}
-                                    <input type="radio" name="rating" value="{{ forloop.counter }}" id="star{{ forloop.counter }}" 
-                                           {% if existing_review and existing_review.rating == forloop.counter %}checked{% endif %}>
-                                    <label for="star{{ forloop.counter }}" class="star-label">
-                                        <i class="bi bi-star-fill"></i>
-                                    </label>
-                                {% endfor %}
+                            <p class="text-muted small mb-3">
+                                How would you rate this course overall?
+                            </p>
+                            <div class="star-rating-input">
+                                <input type="radio" id="star5" name="rating" value="5" required>
+                                <label for="star5" title="5 stars - Excellent">★</label>
+                                
+                                <input type="radio" id="star4" name="rating" value="4">
+                                <label for="star4" title="4 stars - Very Good">★</label>
+                                
+                                <input type="radio" id="star3" name="rating" value="3">
+                                <label for="star3" title="3 stars - Good">★</label>
+                                
+                                <input type="radio" id="star2" name="rating" value="2">
+                                <label for="star2" title="2 stars - Fair">★</label>
+                                
+                                <input type="radio" id="star1" name="rating" value="1">
+                                <label for="star1" title="1 star - Poor">★</label>
                             </div>
-                            <div class="rating-text text-muted">
-                                <span id="ratingText">
-                                    {% if existing_review %}
-                                        {{ existing_review.get_rating_display }}
-                                    {% else %}
-                                        Click to rate this course
-                                    {% endif %}
-                                </span>
-                            </div>
+                            <div id="ratingText" class="mt-2 text-muted small"></div>
                         </div>
 
-                        <!-- Comment -->
+                        <!-- Review Comment -->
                         <div class="mb-4">
-                            <label for="comment" class="form-label">
-                                <strong>Your Review (Optional)</strong>
+                            <label for="comment" class="form-label fw-bold">
+                                Your Review
                             </label>
-                            <textarea name="comment" id="comment" class="form-control" rows="4" 
-                                      placeholder="Share your thoughts about this course...">{% if existing_review %}{{ existing_review.comment }}{% endif %}</textarea>
+                            <p class="text-muted small mb-2">
+                                Share your experience with this course. What did you like? What could be improved?
+                            </p>
+                            <textarea 
+                                name="comment" 
+                                id="comment" 
+                                class="form-control" 
+                                rows="6" 
+                                placeholder="Write your review here..."
+                                maxlength="1000"></textarea>
                             <div class="form-text">
-                                Help other students by sharing what you learned and your experience with this course.
+                                <span id="charCount">0</span>/1000 characters
                             </div>
                         </div>
 
-                        <!-- Submit Buttons -->
-                        <div class="d-flex justify-content-between">
-                            <a href="{% url 'course_detail' course.slug %}" class="btn btn-secondary">
-                                <i class="bi bi-arrow-left"></i> Back to Course
+                        <!-- Submit Button -->
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="bi bi-send me-2"></i>Submit Review
+                            </button>
+                            <a href="{% url 'my_reviews' %}" class="btn btn-outline-secondary">
+                                Cancel
                             </a>
-                            <div>
-                                {% if existing_review %}
-                                    <a href="{% url 'delete_review' existing_review.id %}" 
-                                       class="btn btn-outline-danger me-2"
-                                       onclick="return confirm('Are you sure you want to delete your review?')">
-                                        <i class="bi bi-trash"></i> Delete Review
-                                    </a>
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-check-circle"></i> Update Review
-                                    </button>
-                                {% else %}
-                                    <button type="submit" class="btn btn-primary">
-                                        <i class="bi bi-star"></i> Submit Review
-                                    </button>
-                                {% endif %}
-                            </div>
                         </div>
                     </form>
                 </div>
             </div>
 
-            <!-- Existing Reviews Preview -->
-            {% if course.reviews.count > 0 %}
-            <div class="card mt-4">
-                <div class="card-header">
-                    <h6 class="mb-0">
-                        <i class="bi bi-chat-dots"></i> Recent Reviews 
-                        <span class="badge bg-secondary">{{ course.reviews.count }}</span>
+            <!-- Review Guidelines -->
+            <div class="card border-0 bg-light mt-4">
+                <div class="card-body p-4">
+                    <h6 class="fw-bold mb-3">
+                        <i class="bi bi-info-circle me-2"></i>Review Guidelines
                     </h6>
-                </div>
-                <div class="card-body">
-                    {% for review in course.reviews.all|slice:":3" %}
-                        <div class="review-item {% if not forloop.last %}border-bottom pb-3 mb-3{% endif %}">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <strong>{{ review.student.get_full_name|default:review.student.username }}</strong>
-                                    <div class="text-warning">
-                                        {{ review.get_star_display }}
-                                    </div>
-                                </div>
-                                <small class="text-muted">{{ review.created_at|date:"M d, Y" }}</small>
-                            </div>
-                            {% if review.comment %}
-                                <p class="mt-2 mb-0">{{ review.comment }}</p>
-                            {% endif %}
-                        </div>
-                    {% endfor %}
-                    
-                    {% if course.reviews.count > 3 %}
-                        <div class="text-center mt-3">
-                            <a href="{% url 'course_reviews' course.id %}" class="btn btn-outline-primary btn-sm">
-                                View All {{ course.reviews.count }} Reviews
-                            </a>
-                        </div>
-                    {% endif %}
+                    <ul class="mb-0 text-muted small">
+                        <li>Be honest and constructive in your feedback</li>
+                        <li>Focus on the course content and learning experience</li>
+                        <li>Avoid personal attacks or inappropriate language</li>
+                        <li>Your review will help other students make informed decisions</li>
+                    </ul>
                 </div>
             </div>
-            {% endif %}
         </div>
     </div>
 </div>
 
+<script>
+// Star Rating Interaction
+const starInputs = document.querySelectorAll('.star-rating-input input');
+const ratingText = document.getElementById('ratingText');
+
+const ratingDescriptions = {
+    '5': '⭐⭐⭐⭐⭐ Excellent - Highly recommend!',
+    '4': '⭐⭐⭐⭐ Very Good - Worth taking',
+    '3': '⭐⭐⭐ Good - Decent course',
+    '2': '⭐⭐ Fair - Needs improvement',
+    '1': '⭐ Poor - Not recommended'
+};
+
+starInputs.forEach(input => {
+    input.addEventListener('change', function() {
+        ratingText.textContent = ratingDescriptions[this.value];
+        ratingText.style.fontWeight = 'bold';
+        ratingText.style.color = '#667eea';
+    });
+});
+
+// Character Counter
+const commentTextarea = document.getElementById('comment');
+const charCount = document.getElementById('charCount');
+
+commentTextarea.addEventListener('input', function() {
+    charCount.textContent = this.value.length;
+    
+    if (this.value.length > 900) {
+        charCount.style.color = '#dc3545';
+    } else {
+        charCount.style.color = '#6c757d';
+    }
+});
+
+// Form Validation
+document.getElementById('reviewForm').addEventListener('submit', function(e) {
+    const rating = document.querySelector('input[name="rating"]:checked');
+    
+    if (!rating) {
+        e.preventDefault();
+        alert('Please select a star rating before submitting.');
+        return false;
+    }
+});
+</script>
+
 <style>
-/* Star Rating Styles */
-.star-rating {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
+/* Star Rating Input Styles */
+.star-rating-input {
+    direction: rtl;
+    display: inline-flex;
+    font-size: 3rem;
+    unicode-bidi: bidi-override;
 }
 
-.star-rating input[type="radio"] {
+.star-rating-input input {
     display: none;
 }
 
-.star-label {
-    font-size: 2rem;
+.star-rating-input label {
     color: #ddd;
     cursor: pointer;
-    transition: color 0.2s ease;
-    margin-right: 5px;
+    padding: 0 10px;
+    transition: all 0.2s;
 }
 
-.star-label:hover,
-.star-label:hover ~ .star-label,
-.star-rating input[type="radio"]:checked ~ .star-label {
+.star-rating-input label:hover,
+.star-rating-input label:hover ~ label,
+.star-rating-input input:checked ~ label {
     color: #ffc107;
+    transform: scale(1.1);
 }
 
-.star-rating input[type="radio"]:checked + .star-label {
-    color: #ffc107;
+.star-rating-input label:hover {
+    text-shadow: 0 0 10px rgba(255, 193, 7, 0.5);
 }
 
-/* Review Item Styles */
-.review-item {
-    font-size: 0.95rem;
-}
-
-.review-item .text-warning {
-    font-size: 1.1rem;
-}
-
-/* Form Validation */
+/* Form Styles */
 .form-control:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 0.2rem rgba(var(--primary-color-rgb), 0.25);
+    border-color: #667eea;
+    box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
 }
 
-/* Button Hover Effects */
-.btn:hover {
-    transform: translateY(-1px);
-    transition: transform 0.2s ease;
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #5568d3 0%, #63408b 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+/* Card Animations */
+.card {
+    animation: fadeInUp 0.5s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 </style>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const ratingInputs = document.querySelectorAll('input[name="rating"]');
-    const ratingText = document.getElementById('ratingText');
-    
-    const ratingTexts = {
-        '1': '1 Star - Poor',
-        '2': '2 Stars - Fair', 
-        '3': '3 Stars - Good',
-        '4': '4 Stars - Very Good',
-        '5': '5 Stars - Excellent'
-    };
-    
-    ratingInputs.forEach(input => {
-        input.addEventListener('change', function() {
-            ratingText.textContent = ratingTexts[this.value];
-        });
-    });
-    
-    // Form validation
-    document.getElementById('reviewForm').addEventListener('submit', function(e) {
-        const selectedRating = document.querySelector('input[name="rating"]:checked');
-        if (!selectedRating) {
-            e.preventDefault();
-            alert('Please select a rating before submitting your review.');
-            return false;
-        }
-    });
-});
-</script>
 {% endblock %}

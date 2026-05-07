@@ -19,8 +19,8 @@ try:
     load_dotenv()
     print("✅ Successfully loaded .env file")
 except ImportError:
-    print("⚠️  WARNING: python-dotenv not installed. Run: pip install python-dotenv")
-    print("⚠️  Environment variables from .env file will not be loaded!")
+    print("  WARNING: python-dotenv not installed. Run: pip install python-dotenv")
+    print("  Environment variables from .env file will not be loaded!")
     pass  # python-dotenv not installed, will use system env vars
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -72,6 +72,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'accounts.view_as_middleware.ViewAsMiddleware',  # View As mode for admin testing
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -93,6 +94,7 @@ TEMPLATES = [
                 'django.template.context_processors.csrf',
                 'accounts.context_processors.platform_settings',
                 'accounts.context_processors.unread_notifications',
+                'accounts.context_processors.view_as_mode',  # View As mode status
             ],
         },
     },
@@ -175,12 +177,19 @@ LOGIN_REDIRECT_URL = 'home'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CSRF Configuration
-CSRF_COOKIE_SECURE = False  
-CSRF_COOKIE_HTTPONLY = False  
+CSRF_COOKIE_SECURE = False  # False for development (http), True for production (https)
+CSRF_COOKIE_HTTPONLY = False  # Allow JavaScript to read CSRF cookie
+CSRF_COOKIE_SAMESITE = 'Lax'  # Lax allows cookies on same-site navigation
 CSRF_COOKIE_AGE = 31449600  
 CSRF_TRUSTED_ORIGINS = ['http://localhost:8000', 'http://127.0.0.1:8000', 'http://localhost', 'http://127.0.0.1']
 CSRF_USE_SESSIONS = False  # Use cookies instead of sessions for CSRF tokens
 CSRF_FAILURE_VIEW = 'django.views.csrf.csrf_failure'
+
+# Session Configuration
+SESSION_COOKIE_AGE = 1209600  # 2 weeks
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_SAVE_EVERY_REQUEST = False
 
 # X-Frame-Options - Allow embedding YouTube videos
 # Using SAMEORIGIN allows iframes from same domain
@@ -191,19 +200,13 @@ X_FRAME_OPTIONS = 'SAMEORIGIN'
 CSP_FRAME_SRC = ["'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com", "https://player.vimeo.com"]
 
 # Email Configuration
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'  # For development - prints to console
-DEFAULT_FROM_EMAIL = 'EduFlow <noreply@eduflow.com>'
-EMAIL_HOST = 'localhost'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', 'dagne202123@gmail.com')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = ''
-EMAIL_HOST_PASSWORD = ''
+DEFAULT_FROM_EMAIL = f"EduFlow Support <{EMAIL_HOST_USER}>"
 
-# For production, you would use something like:
-# EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-# EMAIL_HOST = 'smtp.gmail.com'
-# EMAIL_PORT = 587
-# EMAIL_USE_TLS = True
-# EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
-# EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+
 

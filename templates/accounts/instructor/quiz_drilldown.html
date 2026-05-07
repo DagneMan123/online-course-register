@@ -79,6 +79,139 @@
         text-transform: uppercase;
         border: 3px solid white;
     }
+    
+    /* Teacher Feedback Box Styles */
+    .feedback-box {
+        background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        border: 2px solid #3b82f6;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-top: 1.5rem;
+        font-family: 'Inter', sans-serif;
+        box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1), 0 2px 4px -1px rgba(59, 130, 246, 0.06);
+    }
+    
+    .feedback-box h6 {
+        color: #1e293b;
+        font-weight: 700;
+        font-size: 1rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .feedback-textarea {
+        width: 100%;
+        min-height: 120px;
+        padding: 0.875rem;
+        border: 2px solid #e2e8f0;
+        border-radius: 8px;
+        font-family: 'Inter', sans-serif;
+        font-size: 0.9375rem;
+        color: #1e293b;
+        resize: vertical;
+        transition: all 0.2s ease;
+        background: white;
+    }
+    
+    .feedback-textarea:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+    
+    .feedback-textarea::placeholder {
+        color: #94a3b8;
+    }
+    
+    .save-feedback-btn {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: white;
+        border: none;
+        padding: 0.625rem 1.5rem;
+        border-radius: 8px;
+        font-size: 0.9375rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        font-family: 'Inter', sans-serif;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .save-feedback-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    }
+    
+    .save-feedback-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    .feedback-status {
+        font-size: 0.875rem;
+        padding: 0.625rem 1rem;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 500;
+        animation: slideIn 0.3s ease-out;
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    
+    .feedback-status.success {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+        border: 1px solid #86efac;
+    }
+    
+    .feedback-status.error {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        color: #991b1b;
+        border: 1px solid #fca5a5;
+    }
+    
+    .feedback-char-count {
+        font-size: 0.75rem;
+        color: #64748b;
+        text-align: right;
+        margin-top: 0.375rem;
+    }
+    
+    /* Time Spent Badge */
+    .time-spent-badge {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #92400e;
+        padding: 0.375rem 0.75rem;
+        border-radius: 6px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        border: 1px solid #fbbf24;
+    }
+    
+    .time-spent-badge i {
+        font-size: 0.875rem;
+    }
 </style>
 {% endblock %}
 
@@ -93,6 +226,11 @@
             <p class="text-muted">Detailed quiz analysis for {{ student.get_full_name }}</p>
         </div>
         <div class="col-md-4 text-end">
+            {% if quiz_performance %}
+                <a href="{% url 'export_quiz_drilldown_pdf' student.id course.id %}" class="btn btn-danger me-2" title="Export as PDF">
+                    <i class="bi bi-file-pdf"></i> Export PDF
+                </a>
+            {% endif %}
             <a href="{% url 'instructor_analytics' %}" class="btn btn-outline-primary">
                 <i class="bi bi-arrow-left"></i> Back to Analytics
             </a>
@@ -195,15 +333,23 @@
                                         <div class="flex-grow-1">
                                             <div class="d-flex justify-content-between align-items-start mb-2">
                                                 <strong>{{ answer.question.text }}</strong>
-                                                {% if answer.is_correct %}
-                                                    <span class="badge bg-success">
-                                                        <i class="bi bi-check-circle"></i> Correct
-                                                    </span>
-                                                {% else %}
-                                                    <span class="badge bg-danger">
-                                                        <i class="bi bi-x-circle"></i> Wrong
-                                                    </span>
-                                                {% endif %}
+                                                <div class="d-flex gap-2 align-items-center">
+                                                    {% if answer.time_spent > 0 %}
+                                                        <span class="time-spent-badge">
+                                                            <i class="bi bi-stopwatch"></i>
+                                                            {{ answer.time_spent }}s
+                                                        </span>
+                                                    {% endif %}
+                                                    {% if answer.is_correct %}
+                                                        <span class="badge bg-success">
+                                                            <i class="bi bi-check-circle"></i> Correct
+                                                        </span>
+                                                    {% else %}
+                                                        <span class="badge bg-danger">
+                                                            <i class="bi bi-x-circle"></i> Wrong
+                                                        </span>
+                                                    {% endif %}
+                                                </div>
                                             </div>
                                             
                                             <div class="ms-3">
@@ -241,6 +387,33 @@
                                     <strong>{{ quiz_data.attempted_at|date:"F d, Y \a\t h:i A" }}</strong>
                                 </small>
                             </div>
+
+                            <!-- Teacher Feedback Box -->
+                            <div class="feedback-box">
+                                <h6>
+                                    <i class="bi bi-chat-left-text"></i> Instructor Feedback
+                                </h6>
+                                <textarea 
+                                    class="feedback-textarea" 
+                                    id="feedback-{{ quiz_data.attempt_id }}"
+                                    placeholder="Provide personalized feedback to help this student improve... (e.g., 'Great work on questions 1-5! For question 7, review the lesson video at 15:30.')"
+                                    maxlength="1000"
+                                    oninput="updateCharCount({{ quiz_data.attempt_id }})"
+                                >{{ quiz_data.teacher_feedback|default:"" }}</textarea>
+                                <div class="feedback-char-count" id="char-count-{{ quiz_data.attempt_id }}">
+                                    <span id="current-{{ quiz_data.attempt_id }}">{{ quiz_data.teacher_feedback|length|default:0 }}</span>/1000 characters
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <div id="feedback-status-{{ quiz_data.attempt_id }}"></div>
+                                    <button 
+                                        type="button" 
+                                        class="save-feedback-btn" 
+                                        onclick="saveFeedback({{ quiz_data.attempt_id }})"
+                                    >
+                                        <i class="bi bi-save"></i> Save & Notify Student
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -260,4 +433,110 @@
         </div>
     {% endif %}
 </div>
+
+<script>
+// CSRF Token Helper
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Update Character Count
+function updateCharCount(attemptId) {
+    const textarea = document.getElementById(`feedback-${attemptId}`);
+    const currentCount = document.getElementById(`current-${attemptId}`);
+    if (textarea && currentCount) {
+        currentCount.textContent = textarea.value.length;
+    }
+}
+
+// Save Feedback Function with Enhanced UX
+async function saveFeedback(attemptId) {
+    const textarea = document.getElementById(`feedback-${attemptId}`);
+    const statusDiv = document.getElementById(`feedback-status-${attemptId}`);
+    const button = event.target.closest('button');
+    
+    // Get feedback text
+    const feedback = textarea.value.trim();
+    
+    // Disable button during save
+    button.disabled = true;
+    const originalHTML = button.innerHTML;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving...';
+    
+    try {
+        const response = await fetch(`/instructor/quiz-attempt/${attemptId}/save-feedback/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({ feedback: feedback })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            // Show success message with notification indicator
+            statusDiv.innerHTML = `
+                <span class="feedback-status success">
+                    <i class="bi bi-check-circle-fill"></i> 
+                    Feedback saved and student notified!
+                </span>
+            `;
+            
+            // Add subtle success animation to textarea
+            textarea.style.borderColor = '#22c55e';
+            setTimeout(() => {
+                textarea.style.borderColor = '#e2e8f0';
+            }, 1000);
+            
+            // Clear success message after 5 seconds
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        } else {
+            // Show error message
+            statusDiv.innerHTML = `
+                <span class="feedback-status error">
+                    <i class="bi bi-exclamation-circle-fill"></i> 
+                    ${data.error || 'Failed to save feedback'}
+                </span>
+            `;
+            
+            // Clear error message after 5 seconds
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+    } catch (error) {
+        // Show error message
+        statusDiv.innerHTML = `
+            <span class="feedback-status error">
+                <i class="bi bi-exclamation-circle-fill"></i> 
+                Network error: ${error.message}
+            </span>
+        `;
+        
+        // Clear error message after 5 seconds
+        setTimeout(() => {
+            statusDiv.innerHTML = '';
+        }, 5000);
+    } finally {
+        // Re-enable button
+        button.disabled = false;
+        button.innerHTML = originalHTML;
+    }
+}
+</script>
 {% endblock %}

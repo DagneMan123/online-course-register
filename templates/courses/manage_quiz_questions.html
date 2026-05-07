@@ -147,7 +147,7 @@
 <script>
 // SIMPLIFIED: Asynchronous quiz generation with validation
 function generateQuizAsync() {
-    const lessonId = {{ lesson.id }};
+    const lessonId = parseInt("{{ lesson.id }}");
     const generateBtn = document.getElementById('aiGenerateBtn');
     const cancelBtn = document.getElementById('aiCancelBtn');
     const statusDiv = document.getElementById('aiStatus');
@@ -162,7 +162,7 @@ function generateQuizAsync() {
     processingDiv.style.display = 'block';
     
     // Call async generation endpoint
-    fetch(`/courses/lesson/${lessonId}/quiz/generate-ai-async/`, {
+    fetch('/courses/lesson/' + lessonId + '/quiz/generate-ai-async/', {
         method: 'POST',
         headers: {
             'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,

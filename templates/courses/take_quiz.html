@@ -106,6 +106,9 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Hidden data for JavaScript -->
+            <div id="questionData" style="display: none;" data-questions="{% for question in questions %}question_{{ question.id }}{% if not forloop.last %},{% endif %}{% endfor %}"></div>
         </div>
     </div>
 </div>
@@ -160,7 +163,97 @@ document.addEventListener('DOMContentLoaded', function() {
     const answeredCountDisplay = document.getElementById('answeredCount');
     
     // Fix for the ID underlining error: wrap the count in quotes and parse it
-    const totalQuestionsCount = parseInt("{{ questions.count|default:0 }}");
+    const totalQuestionsCount = parseInt("{{ questions.count|default:'0' }}");
+
+    // Time Tracking Variables
+    const questionTimes = {}; // Store time spent per question
+    let currentQuestionId = null;
+    let questionStartTime = null;
+
+    // Initialize time tracking for all questions from data attribute
+    const questionDataEl = document.getElementById('questionData');
+    if (questionDataEl) {
+        const questionIds = questionDataEl.getAttribute('data-questions').split(',');
+        questionIds.forEach(qId => {
+            if (qId) questionTimes[qId] = 0;
+        });
+    }
+
+    // Function to start tracking time for a question
+    function startQuestionTimer(questionName) {
+        // Save time for previous question if exists
+        if (currentQuestionId && questionStartTime) {
+            const timeSpent = Math.floor((Date.now() - questionStartTime) / 1000);
+            questionTimes[currentQuestionId] += timeSpent;
+        }
+        
+        // Start tracking new question
+        currentQuestionId = questionName;
+        questionStartTime = Date.now();
+    }
+
+    // Function to stop tracking current question
+    function stopQuestionTimer() {
+        if (currentQuestionId && questionStartTime) {
+            const timeSpent = Math.floor((Date.now() - questionStartTime) / 1000);
+            questionTimes[currentQuestionId] += timeSpent;
+            questionStartTime = null;
+        }
+    }
+
+    // Track when user focuses on a question (clicks on any option)
+    questionInputs.forEach(input => {
+        input.addEventListener('focus', function() {
+            const questionName = this.getAttribute('name');
+            startQuestionTimer(questionName);
+        });
+        
+        input.addEventListener('change', function() {
+            updateProgress();
+        });
+    });
+
+    // Track when user scrolls to view different questions
+    const questionCards = document.querySelectorAll('.question-card');
+    const observerOptions = {
+        root: null,
+        rootMargin: '0px',
+        threshold: 0.5 // Trigger when 50% of question is visible
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                // Find the question name from the first input in this card
+                const firstInput = entry.target.querySelector('.question-input');
+                if (firstInput) {
+                    const questionName = firstInput.getAttribute('name');
+                    startQuestionTimer(questionName);
+                }
+            }
+        });
+    }, observerOptions);
+
+    questionCards.forEach(card => observer.observe(card));
+
+    // Add hidden inputs for time tracking before form submission
+    const quizForm = document.getElementById('quizForm');
+    quizForm.addEventListener('submit', function(e) {
+        // Stop current timer
+        stopQuestionTimer();
+        
+        // Add hidden inputs for each question's time
+        Object.keys(questionTimes).forEach(questionName => {
+            const timeInput = document.createElement('input');
+            timeInput.type = 'hidden';
+            timeInput.name = questionName + '_time';
+            timeInput.value = questionTimes[questionName];
+            quizForm.appendChild(timeInput);
+        });
+    });
+
+    // Stop timer when user leaves the page
+    window.addEventListener('beforeunload', stopQuestionTimer);
 
     function updateProgress() {
         // Collect all checked question names to count unique answers
@@ -175,11 +268,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (progressBar) progressBar.style.width = percentage + '%';
         if (answeredCountDisplay) answeredCountDisplay.textContent = count;
     }
-
-    // Attach event listener to each input
-    questionInputs.forEach(input => {
-        input.addEventListener('change', updateProgress);
-    });
 
     // Initial run
     updateProgress();

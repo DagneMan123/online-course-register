@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CSRF Test Page</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .success { color: #22c55e; }
+        .error { color: #ef4444; }
+        .warning { color: #f59e0b; }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #5568d3;
+        }
+        code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 CSRF Debugging Tool</h1>
+    <p>Use this page to diagnose CSRF issues with your Django application.</p>
+
+    <!-- Test 1: Check Cookies -->
+    <div class="test-box">
+        <h3>Test 1: Check Browser Cookies</h3>
+        <p>Click the button to see all cookies for this domain:</p>
+        <button onclick="checkCookies()">Check Cookies</button>
+        <div id="cookieResult" class="result" style="display:none;"></div>
+    </div>
+
+    <!-- Test 2: Check CSRF Cookie -->
+    <div class="test-box">
+        <h3>Test 2: Check CSRF Cookie Specifically</h3>
+        <p>This will look for the <code>csrftoken</code> cookie:</p>
+        <button onclick="checkCSRFCookie()">Check CSRF Cookie</button>
+        <div id="csrfResult" class="result" style="display:none;"></div>
+    </div>
+
+    <!-- Test 3: Test Login Page -->
+    <div class="test-box">
+        <h3>Test 3: Load Login Page</h3>
+        <p>This will fetch the login page and check for CSRF token:</p>
+        <button onclick="testLoginPage()">Test Login Page</button>
+        <div id="loginResult" class="result" style="display:none;"></div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="test-box">
+        <h3>📋 Instructions</h3>
+        <ol>
+            <li>Make sure Django server is running: <code>python manage.py runserver</code></li>
+            <li>Open this file in your browser</li>
+            <li>Run each test above</li>
+            <li>Check the results</li>
+        </ol>
+        
+        <h4>Expected Results:</h4>
+        <ul>
+            <li><strong>Test 1:</strong> Should show cookies (may be empty if you haven't visited the site)</li>
+            <li><strong>Test 2:</strong> Should show <code>csrftoken=...</code> after visiting login page</li>
+            <li><strong>Test 3:</strong> Should find CSRF token in login form HTML</li>
+        </ul>
+
+        <h4>If Tests Fail:</h4>
+        <ul>
+            <li>Clear all browser data (Ctrl + Shift + Delete)</li>
+            <li>Close all browser windows</li>
+            <li>Restart Django server</li>
+            <li>Try again in Incognito mode</li>
+        </ul>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="test-box">
+        <h3>⚡ Quick Actions</h3>
+        <button onclick="clearAllCookies()">Clear All Cookies</button>
+        <button onclick="window.location.href='http://127.0.0.1:8000/login/'">Go to Login Page</button>
+        <button onclick="window.location.reload()">Refresh This Page</button>
+    </div>
+
+    <script>
+        function checkCookies() {
+            const result = document.getElementById('cookieResult');
+            result.style.display = 'block';
+            
+            if (document.cookie) {
+                result.innerHTML = '<span class="success">✓ Cookies found:</span><br>' + 
+                                 document.cookie.split(';').map(c => c.trim()).join('<br>');
+            } else {
+                result.innerHTML = '<span class="warning">⚠ No cookies found</span><br>' +
+                                 'This is normal if you haven\'t visited the Django site yet.';
+            }
+        }
+
+        function checkCSRFCookie() {
+            const result = document.getElementById('csrfResult');
+            result.style.display = 'block';
+            
+            const cookies = document.cookie.split(';');
+            const csrfCookie = cookies.find(c => c.trim().startsWith('csrftoken='));
+            
+            if (csrfCookie) {
+                const token = csrfCookie.split('=')[1];
+                result.innerHTML = '<span class="success">✓ CSRF Cookie found!</span><br>' +
+                                 '<strong>Token:</strong> ' + token.substring(0, 20) + '...<br>' +
+                                 '<span class="success">This is GOOD! CSRF cookie is set.</span>';
+            } else {
+                result.innerHTML = '<span class="error">✗ CSRF Cookie NOT found</span><br>' +
+                                 '<strong>Action needed:</strong><br>' +
+                                 '1. Visit: <a href="http://127.0.0.1:8000/login/" target="_blank">http://127.0.0.1:8000/login/</a><br>' +
+                                 '2. Come back and run this test again';
+            }
+        }
+
+        async function testLoginPage() {
+            const result = document.getElementById('loginResult');
+            result.style.display = 'block';
+            result.innerHTML = '<span class="warning">⏳ Loading login page...</span>';
+            
+            try {
+                const response = await fetch('http://127.0.0.1:8000/login/');
+                const html = await response.text();
+                
+                if (html.includes('csrfmiddlewaretoken')) {
+                    const match = html.match(/name="csrfmiddlewaretoken" value="([^"]+)"/);
+                    if (match) {
+                        result.innerHTML = '<span class="success">✓ Login page loaded successfully!</span><br>' +
+                                         '<span class="success">✓ CSRF token found in form!</span><br>' +
+                                         '<strong>Token:</strong> ' + match[1].substring(0, 20) + '...<br>' +
+                                         '<span class="success">This is GOOD! Form has CSRF token.</span>';
+                    }
+                } else {
+                    result.innerHTML = '<span class="error">✗ CSRF token NOT found in form</span><br>' +
+                                     'The login form is missing {% csrf_token %}';
+                }
+            } catch (error) {
+                result.innerHTML = '<span class="error">✗ Error loading login page</span><br>' +
+                                 '<strong>Error:</strong> ' + error.message + '<br>' +
+                                 '<strong>Make sure Django server is running!</strong>';
+            }
+        }
+
+        function clearAllCookies() {
+            const cookies = document.cookie.split(';');
+            for (let cookie of cookies) {
+                const name = cookie.split('=')[0].trim();
+                document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+            }
+            alert('All cookies cleared! Refresh the page.');
+        }
+
+        // Auto-run Test 1 on page load
+        window.addEventListener('load', () => {
+            setTimeout(checkCookies, 500);
+        });
+    </script>
+</body>
+</html>

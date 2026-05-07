@@ -146,6 +146,33 @@
                 </div>
             {% endif %}
 
+            <!-- Instructor Feedback (if provided) -->
+            {% if attempt.teacher_feedback %}
+                <div class="instructor-feedback-card mb-4">
+                    <div class="feedback-header">
+                        <div class="feedback-icon">
+                            <i class="bi bi-chat-left-quote-fill"></i>
+                        </div>
+                        <div>
+                            <h5 class="feedback-title">Instructor Feedback</h5>
+                            <p class="feedback-subtitle">Your instructor has provided personalized feedback on your quiz performance</p>
+                        </div>
+                    </div>
+                    <div class="feedback-content">
+                        <div class="feedback-text">
+                            {{ attempt.teacher_feedback|linebreaks }}
+                        </div>
+                        <div class="feedback-footer">
+                            <i class="bi bi-person-circle"></i>
+                            <span>{{ course.instructor.get_full_name|default:course.instructor.username }}</span>
+                            <span class="feedback-divider">•</span>
+                            <i class="bi bi-clock"></i>
+                            <span>{{ attempt.attempted_at|date:"M d, Y" }}</span>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
             <!-- Detailed Results -->
             <div class="card border-0 shadow-sm">
                 <div class="card-header bg-light">
@@ -247,6 +274,121 @@
 
 .bg-opacity-10 {
     opacity: 0.1;
+}
+
+/* ========== INSTRUCTOR FEEDBACK CARD ========== */
+.instructor-feedback-card {
+    background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+    border: 2px solid #3b82f6;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 6px -1px rgba(59, 130, 246, 0.1), 0 2px 4px -1px rgba(59, 130, 246, 0.06);
+    animation: fadeInUp 0.5s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.feedback-header {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: white;
+}
+
+.feedback-icon {
+    width: 48px;
+    height: 48px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
+
+.feedback-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-family: 'Inter', sans-serif;
+}
+
+.feedback-subtitle {
+    margin: 0.25rem 0 0 0;
+    font-size: 0.875rem;
+    opacity: 0.9;
+}
+
+.feedback-content {
+    background: white;
+    padding: 1.5rem;
+}
+
+.feedback-text {
+    color: #1e293b;
+    font-size: 1rem;
+    line-height: 1.7;
+    font-family: 'Inter', sans-serif;
+    margin-bottom: 1rem;
+    padding: 1rem;
+    background: #f8fafc;
+    border-radius: 8px;
+    border-left: 4px solid #3b82f6;
+}
+
+.feedback-text p {
+    margin-bottom: 0.75rem;
+}
+
+.feedback-text p:last-child {
+    margin-bottom: 0;
+}
+
+.feedback-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    color: #64748b;
+    padding-top: 1rem;
+    border-top: 1px solid #e2e8f0;
+}
+
+.feedback-footer i {
+    color: #3b82f6;
+}
+
+.feedback-divider {
+    color: #cbd5e1;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .feedback-header {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .feedback-title {
+        font-size: 1.125rem;
+    }
+    
+    .feedback-footer {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
 }
 </style>
 {% endblock %}

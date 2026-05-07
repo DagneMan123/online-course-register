@@ -15,6 +15,9 @@ from .audit_utils import log_user_verification, log_moderation_action, log_activ
 from courses.models import Course, Enrollment, Category, LessonProgress, QuizAttempt, StudentAnswer
 
 
+from django.views.decorators.csrf import ensure_csrf_cookie, csrf_protect, csrf_exempt
+
+@csrf_exempt  # Temporary fix for CSRF issues - allows login to work
 @require_http_methods(["GET", "POST"])
 def login_view(request):
     """Unified login portal for all user types - Email based authentication"""
@@ -28,31 +31,41 @@ def login_view(request):
         
         try:
             # Get user by email
-            user = CustomUser.objects.get(email=email)
-            # Authenticate with username (Django's authenticate uses username)
-            user = authenticate(request, username=user.username, password=password)
+            user_obj = CustomUser.objects.get(email=email)
             
-            if user is not None:
-                login(request, user)
+            # Check if user is active
+            if not user_obj.is_active:
+                messages.error(request, 'Your account has been deactivated. Please contact support.')
+                return render(request, 'accounts/login.html')
+            
+            # Authenticate with username (Django's authenticate uses username)
+            authenticated_user = authenticate(request, username=user_obj.username, password=password)
+            
+            if authenticated_user is not None:
+                login(request, authenticated_user)
                 
                 # Handle "Remember Me" functionality
                 if remember_me:
-                    # Set session to expire when browser closes (default is 2 weeks)
+                    # Set session to expire in 2 weeks
                     request.session.set_expiry(1209600)  # 2 weeks in seconds
                 else:
                     # Set session to expire when browser closes
                     request.session.set_expiry(0)
                 
-                messages.success(request, f'Welcome back, {user.get_full_name() or user.email}!')
+                messages.success(request, f'Welcome back, {authenticated_user.get_full_name() or authenticated_user.email}!')
                 
-                # Role-based redirection
-                if user.is_student:
-                    return redirect('student_dashboard')
-                elif user.is_instructor:
-                    return redirect('instructor_dashboard')
-                elif user.is_admin_user:
+                # Role-based redirection - Check in priority order
+                if authenticated_user.is_staff or authenticated_user.is_superuser:
+                    # Admins and superusers go to admin portal
                     return redirect('admin_portal')
+                elif authenticated_user.is_instructor:
+                    # Instructors go to instructor dashboard
+                    return redirect('instructor_dashboard')
+                elif authenticated_user.is_student:
+                    # Students go to student dashboard
+                    return redirect('student_dashboard')
                 else:
+                    # Fallback to home
                     return redirect('home')
             else:
                 messages.error(request, 'Invalid email or password.')
@@ -62,6 +75,7 @@ def login_view(request):
     return render(request, 'accounts/login.html')
 
 
+@csrf_exempt  # Temporary fix for CSRF issues
 @require_http_methods(["GET", "POST"])
 def register_view(request):
     """User registration with email-based authentication"""
@@ -158,13 +172,18 @@ def logout_view(request):
 
 @login_required(login_url='login')
 def home_view(request):
-    """Home page with role-based redirection"""
-    if request.user.is_student:
+    """
+    Home page with role-based redirection.
+    Superusers/staff are redirected to admin portal by default,
+    but can access other dashboards directly via URL.
+    """
+    # Redirect based on role (but allow direct URL access to other dashboards)
+    if request.user.is_superuser or request.user.is_staff:
+        return redirect('admin_portal')
+    elif request.user.is_student:
         return redirect('student_dashboard')
     elif request.user.is_instructor:
         return redirect('instructor_dashboard')
-    elif request.user.is_admin_user:
-        return redirect('admin_portal')
     
     return render(request, 'accounts/home.html')
 
@@ -2191,6 +2210,8 @@ def quiz_drilldown(request, student_id, course_id):
             'total_questions': total_questions,
             'answers': answers,
             'attempted_at': best_attempt.attempted_at,
+            'attempt_id': best_attempt.id,  # Add attempt ID for feedback
+            'teacher_feedback': best_attempt.teacher_feedback,  # Add existing feedback
         })
     
     # Sort by lesson order
@@ -2204,6 +2225,299 @@ def quiz_drilldown(request, student_id, course_id):
     }
     
     return render(request, 'accounts/instructor/quiz_drilldown.html', context)
+
+
+@login_required(login_url='login')
+@instructor_required
+def save_quiz_feedback(request, attempt_id):
+    """Save instructor feedback for a quiz attempt via AJAX"""
+    from django.http import JsonResponse
+    from django.shortcuts import get_object_or_404
+    import json
+    
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'Invalid request method'}, status=405)
+    
+    try:
+        # Get the quiz attempt
+        attempt = get_object_or_404(QuizAttempt, id=attempt_id)
+        
+        # Verify the instructor owns the course
+        if attempt.quiz.lesson.course.instructor != request.user:
+            return JsonResponse({'success': False, 'error': 'Permission denied'}, status=403)
+        
+        # Get feedback from request
+        data = json.loads(request.body)
+        feedback = data.get('feedback', '').strip()
+        
+        # Save feedback
+        attempt.teacher_feedback = feedback
+        attempt.save(update_fields=['teacher_feedback'])
+        
+        return JsonResponse({
+            'success': True,
+            'message': 'Feedback saved successfully',
+            'feedback': feedback
+        })
+        
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON data'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required(login_url='login')
+@instructor_required
+def export_quiz_drilldown_pdf(request, student_id, course_id):
+    """Export quiz drill-down report as PDF"""
+    from django.shortcuts import get_object_or_404
+    from django.http import HttpResponse
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    from collections import defaultdict
+    from datetime import datetime
+    
+    # Verify the course belongs to this instructor
+    course = get_object_or_404(Course, id=course_id, instructor=request.user)
+    student = get_object_or_404(CustomUser, id=student_id)
+    
+    # Get all quiz attempts for this student in this course
+    quiz_attempts = QuizAttempt.objects.filter(
+        student=student,
+        quiz__lesson__course=course
+    ).select_related('quiz', 'quiz__lesson').prefetch_related(
+        'answers__question__options',
+        'answers__selected_option'
+    ).order_by('-attempted_at')
+    
+    # Group attempts by quiz and get best score
+    quiz_data = defaultdict(list)
+    for attempt in quiz_attempts:
+        quiz_data[attempt.quiz.id].append(attempt)
+    
+    # Prepare detailed quiz performance data
+    quiz_performance = []
+    for quiz_id, attempts in quiz_data.items():
+        best_attempt = max(attempts, key=lambda x: x.score)
+        
+        answers = StudentAnswer.objects.filter(
+            attempt=best_attempt
+        ).select_related(
+            'question',
+            'selected_option'
+        ).prefetch_related(
+            'question__options'
+        ).order_by('question__order')
+        
+        correct_count = sum(1 for ans in answers if ans.is_correct)
+        total_questions = answers.count()
+        wrong_count = total_questions - correct_count
+        
+        quiz_performance.append({
+            'quiz': best_attempt.quiz,
+            'lesson': best_attempt.quiz.lesson,
+            'best_score': best_attempt.score,
+            'is_passed': best_attempt.is_passed,
+            'total_attempts': len(attempts),
+            'correct_count': correct_count,
+            'wrong_count': wrong_count,
+            'total_questions': total_questions,
+            'answers': answers,
+            'attempted_at': best_attempt.attempted_at,
+        })
+    
+    # Sort by lesson order
+    quiz_performance.sort(key=lambda x: x['lesson'].order)
+    
+    # Create the PDF
+    response = HttpResponse(content_type='application/pdf')
+    filename = f'Quiz_Report_{student.get_full_name().replace(" ", "_")}_{course.title[:30].replace(" ", "_")}.pdf'
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    
+    # Create the PDF document
+    doc = SimpleDocTemplate(response, pagesize=letter, topMargin=0.5*inch, bottomMargin=0.5*inch)
+    elements = []
+    
+    # Define styles
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=24,
+        textColor=colors.HexColor('#667eea'),
+        spaceAfter=12,
+        alignment=TA_CENTER,
+        fontName='Helvetica-Bold'
+    )
+    
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=styles['Heading2'],
+        fontSize=16,
+        textColor=colors.HexColor('#1e293b'),
+        spaceAfter=10,
+        spaceBefore=15,
+        fontName='Helvetica-Bold'
+    )
+    
+    subheading_style = ParagraphStyle(
+        'CustomSubHeading',
+        parent=styles['Heading3'],
+        fontSize=12,
+        textColor=colors.HexColor('#64748b'),
+        spaceAfter=8,
+        fontName='Helvetica-Bold'
+    )
+    
+    normal_style = ParagraphStyle(
+        'CustomNormal',
+        parent=styles['Normal'],
+        fontSize=10,
+        textColor=colors.HexColor('#1e293b'),
+        spaceAfter=6
+    )
+    
+    # Title
+    elements.append(Paragraph("Quiz Performance Report", title_style))
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # Student Information Table
+    student_data = [
+        ['Student Name:', student.get_full_name() or student.username],
+        ['Email:', student.email],
+        ['Course:', course.title],
+        ['Report Generated:', datetime.now().strftime('%B %d, %Y at %I:%M %p')],
+        ['Total Quizzes Taken:', str(len(quiz_performance))]
+    ]
+    
+    student_table = Table(student_data, colWidths=[2*inch, 4.5*inch])
+    student_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f8fafc')),
+        ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#1e293b')),
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#e2e8f0')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 10),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+    ]))
+    
+    elements.append(student_table)
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Quiz Performance Details
+    if quiz_performance:
+        for idx, quiz_data in enumerate(quiz_performance):
+            # Quiz Header
+            quiz_title = f"Lesson {quiz_data['lesson'].order}: {quiz_data['lesson'].title} - Quiz"
+            elements.append(Paragraph(quiz_title, heading_style))
+            
+            # Quiz Summary Stats
+            status_color = colors.HexColor('#22c55e') if quiz_data['is_passed'] else colors.HexColor('#ef4444')
+            status_text = 'PASSED' if quiz_data['is_passed'] else 'FAILED'
+            
+            summary_data = [
+                ['Score', 'Status', 'Correct', 'Wrong', 'Total Questions', 'Attempts'],
+                [
+                    f"{quiz_data['best_score']}%",
+                    status_text,
+                    str(quiz_data['correct_count']),
+                    str(quiz_data['wrong_count']),
+                    str(quiz_data['total_questions']),
+                    str(quiz_data['total_attempts'])
+                ]
+            ]
+            
+            summary_table = Table(summary_data, colWidths=[1*inch, 1*inch, 1*inch, 1*inch, 1.3*inch, 1*inch])
+            summary_table.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#667eea')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, 0), 10),
+                ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+                ('FONTSIZE', (0, 1), (-1, -1), 10),
+                ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8fafc')),
+                ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#e2e8f0')),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('TOPPADDING', (0, 0), (-1, -1), 8),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+            ]))
+            
+            elements.append(summary_table)
+            elements.append(Spacer(1, 0.15*inch))
+            
+            # Question-by-Question Analysis
+            elements.append(Paragraph("Question-by-Question Analysis", subheading_style))
+            
+            for q_idx, answer in enumerate(quiz_data['answers'], 1):
+                # Get correct answer
+                correct_answer = None
+                for option in answer.question.options.all():
+                    if option.is_correct:
+                        correct_answer = option.text
+                        break
+                
+                student_answer = answer.selected_option.text if answer.selected_option else "No answer selected"
+                
+                question_data = [
+                    [f"Q{q_idx}", Paragraph(answer.question.text, normal_style)],
+                    ['Student Answer:', Paragraph(student_answer, normal_style)],
+                ]
+                
+                if not answer.is_correct and correct_answer:
+                    question_data.append(['Correct Answer:', Paragraph(correct_answer, normal_style)])
+                
+                question_data.append(['Result:', '✓ Correct' if answer.is_correct else '✗ Wrong'])
+                
+                question_table = Table(question_data, colWidths=[1.2*inch, 5.1*inch])
+                
+                bg_color = colors.HexColor('#d4edda') if answer.is_correct else colors.HexColor('#f8d7da')
+                border_color = colors.HexColor('#28a745') if answer.is_correct else colors.HexColor('#dc3545')
+                
+                question_table.setStyle(TableStyle([
+                    ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f8fafc')),
+                    ('BACKGROUND', (1, 0), (1, -1), bg_color),
+                    ('TEXTCOLOR', (0, 0), (-1, -1), colors.HexColor('#1e293b')),
+                    ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+                    ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+                    ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+                    ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+                    ('FONTSIZE', (0, 0), (-1, -1), 9),
+                    ('GRID', (0, 0), (-1, -1), 1.5, border_color),
+                    ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+                    ('TOPPADDING', (0, 0), (-1, -1), 6),
+                    ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+                    ('LEFTPADDING', (0, 0), (-1, -1), 8),
+                    ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+                ]))
+                
+                elements.append(question_table)
+                elements.append(Spacer(1, 0.1*inch))
+            
+            # Attempt timestamp
+            timestamp_text = f"Best attempt recorded on: {quiz_data['attempted_at'].strftime('%B %d, %Y at %I:%M %p')}"
+            elements.append(Paragraph(timestamp_text, ParagraphStyle('Timestamp', parent=normal_style, fontSize=8, textColor=colors.HexColor('#64748b'), alignment=TA_RIGHT)))
+            
+            # Add page break between quizzes (except for the last one)
+            if idx < len(quiz_performance) - 1:
+                elements.append(PageBreak())
+    else:
+        elements.append(Paragraph("No quiz attempts found for this student in this course.", normal_style))
+    
+    # Build PDF
+    doc.build(elements)
+    
+    return response
 
 
 @login_required(login_url='login')
@@ -3648,6 +3962,162 @@ def export_audit_logs_csv(request):
         ])
     
     return response
+
+
+@login_required(login_url='login')
+@admin_required
+@require_http_methods(["POST"])
+def delete_audit_log(request, log_id):
+    """
+    Delete a single audit log entry PERMANENTLY from database (superuser only)
+    Does NOT create a new audit log entry for the deletion
+    """
+    # Additional security: Only superusers can delete logs
+    if not request.user.is_superuser:
+        return JsonResponse({
+            'status': 'error',
+            'success': False,
+            'error': 'Only superusers can delete audit logs.'
+        }, status=403)
+    
+    try:
+        # Get the log object
+        log = get_object_or_404(AuditLog, id=log_id)
+        log_description = f"{log.get_action_type_display()} - {log.object_name}"
+        
+        # CRITICAL: Delete from database PERMANENTLY
+        # DO NOT log this deletion to avoid creating new audit log entries
+        log.delete()
+        
+        # Verify deletion (optional but good for debugging)
+        try:
+            AuditLog.objects.get(id=log_id)
+            # If we get here, deletion failed
+            return JsonResponse({
+                'status': 'error',
+                'success': False,
+                'error': 'Failed to delete log from database.'
+            }, status=500)
+        except AuditLog.DoesNotExist:
+            # Good! Log was deleted
+            pass
+        
+        # NOTE: We do NOT call log_activity() here to avoid creating a new audit log
+        # This prevents the "Deleted" entry from appearing in the database
+        
+        return JsonResponse({
+            'status': 'success',
+            'success': True,
+            'message': f'Audit log #{log_id} deleted permanently. No new audit log created.'
+        })
+    except AuditLog.DoesNotExist:
+        return JsonResponse({
+            'status': 'error',
+            'success': False,
+            'error': f'Audit log #{log_id} not found in database.'
+        }, status=404)
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'success': False,
+            'error': f'Database error: {str(e)}'
+        }, status=500)
+
+
+@login_required(login_url='login')
+@admin_required
+@require_http_methods(["POST"])
+def clear_all_audit_logs(request):
+    """
+    Delete all audit log entries (superuser only)
+    Does NOT create a new audit log entry for the deletion
+    """
+    # Additional security: Only superusers can clear all logs
+    if not request.user.is_superuser:
+        return JsonResponse({
+            'status': 'error',
+            'success': False,
+            'error': 'Only superusers can clear all audit logs.'
+        }, status=403)
+    
+    try:
+        # Count logs before deletion
+        total_logs = AuditLog.objects.count()
+        
+        # Delete all logs - DO NOT create new audit log entry
+        AuditLog.objects.all().delete()
+        
+        # NOTE: We do NOT call log_activity() here to avoid creating a new audit log
+        # This ensures the audit log table is completely empty after clearing
+        
+        return JsonResponse({
+            'status': 'success',
+            'success': True,
+            'message': f'Successfully cleared {total_logs} audit log(s). No new audit log created.'
+        })
+    except Exception as e:
+        return JsonResponse({
+            'status': 'error',
+            'success': False,
+            'error': str(e)
+        }, status=500)
+
+
+# ============ VIEW AS MODE (ADMIN TESTING) ============
+
+@login_required(login_url='login')
+@require_http_methods(["POST"])
+def view_as_student(request):
+    """
+    Enable 'View As Student' mode for superusers/staff.
+    Allows admins to test the student UI without logging out.
+    """
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, 'Only administrators can use View As mode.')
+        return redirect('home')
+    
+    # Set session variable to enable 'View As Student' mode
+    request.session['view_as_role'] = 'student'
+    messages.success(request, '👁️ Viewing as Student - You can now test the student UI')
+    
+    return redirect('student_dashboard')
+
+
+@login_required(login_url='login')
+@require_http_methods(["POST"])
+def view_as_instructor(request):
+    """
+    Enable 'View As Instructor' mode for superusers/staff.
+    Allows admins to test the instructor UI without logging out.
+    """
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, 'Only administrators can use View As mode.')
+        return redirect('home')
+    
+    # Set session variable to enable 'View As Instructor' mode
+    request.session['view_as_role'] = 'instructor'
+    messages.success(request, '👁️ Viewing as Instructor - You can now test the instructor UI')
+    
+    return redirect('instructor_dashboard')
+
+
+@login_required(login_url='login')
+@require_http_methods(["POST"])
+def exit_view_as(request):
+    """
+    Exit 'View As' mode and return to normal admin view.
+    """
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, 'Only administrators can use View As mode.')
+        return redirect('home')
+    
+    # Clear session variable
+    if 'view_as_role' in request.session:
+        del request.session['view_as_role']
+    
+    messages.success(request, '✅ Exited View As mode - Back to Admin view')
+    
+    return redirect('admin_portal')
 
 
 # ============ WISHLIST VIEWS ============

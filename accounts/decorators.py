@@ -26,12 +26,19 @@ def role_required(*allowed_roles):
 
 
 def student_required(view_func):
-    """Restrict access to students only"""
+    """
+    Restrict access to students only.
+    Allows superusers/staff to access for testing purposes.
+    """
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             messages.warning(request, 'Please log in first.')
             return redirect('login')
+        
+        # Allow superusers and staff to access student pages
+        if request.user.is_superuser or request.user.is_staff:
+            return view_func(request, *args, **kwargs)
         
         if not request.user.is_student:
             messages.error(request, 'This page is for students only.')
@@ -42,12 +49,19 @@ def student_required(view_func):
 
 
 def instructor_required(view_func):
-    """Restrict access to instructors only - allows unverified instructors"""
+    """
+    Restrict access to instructors only - allows unverified instructors.
+    Allows superusers/staff to access for testing purposes.
+    """
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             messages.warning(request, 'Please log in first.')
             return redirect('login')
+        
+        # Allow superusers and staff to access instructor pages
+        if request.user.is_superuser or request.user.is_staff:
+            return view_func(request, *args, **kwargs)
         
         if not request.user.is_instructor:
             messages.error(request, 'This page is for instructors only.')
@@ -61,12 +75,17 @@ def verified_instructor_required(view_func):
     """
     Strict Approval Gate: Restrict access to verified instructors only.
     Blocks course creation, lesson management, and other instructor actions.
+    Allows superusers/staff to bypass verification for testing.
     """
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
             messages.warning(request, 'Please log in first.')
             return redirect('login')
+        
+        # Allow superusers and staff to bypass verification
+        if request.user.is_superuser or request.user.is_staff:
+            return view_func(request, *args, **kwargs)
         
         if not request.user.is_instructor:
             messages.error(request, 'This page is for instructors only.')
