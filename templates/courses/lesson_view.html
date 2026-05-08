@@ -39,12 +39,22 @@
                                     Your browser does not support the video tag.
                                 </video>
                             </div>
-                            <div id="videoActions" class="mb-4" style="display: none;">
-                                <div class="alert alert-success d-flex justify-content-between align-items-center border-0 shadow-sm">
-                                    <span><i class="bi bi-check-circle-fill me-2"></i><strong>Lesson watched!</strong> Mark it complete to proceed.</span>
-                                    <button class="btn btn-success shadow-sm" onclick="markLessonComplete()">Mark Complete</button>
+                            
+                            <!-- Manual Mark Complete Button -->
+                            {% if not progress.is_completed %}
+                                <div class="text-center mb-4">
+                                    <button class="btn btn-success btn-lg px-5 shadow-sm" onclick="markLessonComplete()">
+                                        <i class="bi bi-check-circle-fill me-2"></i>Mark Lesson as Complete
+                                    </button>
+                                    <p class="text-muted mt-2 small">
+                                        <i class="bi bi-info-circle me-1"></i>Video will auto-complete when it ends, or click the button above
+                                    </p>
                                 </div>
-                            </div>
+                            {% else %}
+                                <div class="alert alert-success text-center">
+                                    <i class="bi bi-check-circle-fill me-2"></i><strong>Lesson Completed!</strong>
+                                </div>
+                            {% endif %}
                         {% elif lesson.video_url %}
                             <!-- YouTube/Vimeo Embed with Error 153 Fix -->
                             <div class="responsive-video-container mb-4">
@@ -57,12 +67,22 @@
                                     allowfullscreen>
                                 </iframe>
                             </div>
-                            <div id="videoActions" class="mb-4" style="display: none;">
-                                <div class="alert alert-success d-flex justify-content-between align-items-center border-0 shadow-sm">
-                                    <span><i class="bi bi-check-circle-fill me-2"></i><strong>Lesson watched!</strong> Mark it complete to proceed.</span>
-                                    <button class="btn btn-success shadow-sm" onclick="markLessonComplete()">Mark Complete</button>
+                            
+                            <!-- Manual Mark Complete Button -->
+                            {% if not progress.is_completed %}
+                                <div class="text-center mb-4">
+                                    <button class="btn btn-success btn-lg px-5 shadow-sm" onclick="markLessonComplete()">
+                                        <i class="bi bi-check-circle-fill me-2"></i>Mark Lesson as Complete
+                                    </button>
+                                    <p class="text-muted mt-2 small">
+                                        <i class="bi bi-info-circle me-1"></i>Video will auto-complete when it ends, or click the button above
+                                    </p>
                                 </div>
-                            </div>
+                            {% else %}
+                                <div class="alert alert-success text-center">
+                                    <i class="bi bi-check-circle-fill me-2"></i><strong>Lesson Completed!</strong>
+                                </div>
+                            {% endif %}
                         {% endif %}
                     {% endif %}
 
@@ -78,6 +98,10 @@
                         <div class="text-center mb-4">
                             {% if not progress.is_completed %}
                                 <button class="btn btn-success btn-lg px-5 shadow-sm" onclick="markLessonComplete()">Mark as Finished Reading</button>
+                            {% else %}
+                                <div class="alert alert-success">
+                                    <i class="bi bi-check-circle-fill me-2"></i>Lesson completed!
+                                </div>
                             {% endif %}
                         </div>
                     {% endif %}
@@ -86,7 +110,13 @@
                     {% if lesson.content_type == 'text' and lesson.text_content %}
                         <div class="p-4 mb-4 bg-light rounded border">{{ lesson.text_content|safe }}</div>
                         <div class="text-center mb-4">
-                            <button class="btn btn-success px-5" onclick="markLessonComplete()">I've Read This</button>
+                            {% if not progress.is_completed %}
+                                <button class="btn btn-success px-5" onclick="markLessonComplete()">I've Read This</button>
+                            {% else %}
+                                <div class="alert alert-success">
+                                    <i class="bi bi-check-circle-fill me-2"></i>Lesson completed!
+                                </div>
+                            {% endif %}
                         </div>
                     {% endif %}
 
@@ -95,6 +125,20 @@
                         <div class="alert alert-light border-0 bg-light p-4 mt-3">
                             <h6 class="fw-bold text-dark">About this lesson:</h6>
                             <p class="mb-0 text-muted">{{ lesson.description }}</p>
+                        </div>
+                    {% endif %}
+
+                    <!-- Complete Course Button (Shows when all lessons are finished) -->
+                    {% if enrollment.progress_percentage == 100 and enrollment.status != 'completed' %}
+                        <div class="alert alert-success border-0 shadow-lg p-4 mt-4" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                            <div class="text-center text-white">
+                                <i class="bi bi-trophy-fill" style="font-size: 3rem;"></i>
+                                <h4 class="fw-bold mt-3 mb-2">All Lessons Completed! 🎉</h4>
+                                <p class="mb-4">You've finished all lessons. Complete the course to get your certificate!</p>
+                                <button class="btn btn-light btn-lg px-5 shadow-sm fw-bold" onclick="completeCourseAndRate()">
+                                    <i class="bi bi-check-circle-fill me-2"></i>Complete Course & Rate
+                                </button>
+                            </div>
                         </div>
                     {% endif %}
                 </div>
@@ -173,6 +217,59 @@
 </div>
 
 <script>
+    // YouTube IFrame API - Load API script
+    var tag = document.createElement('script');
+    tag.src = "https://www.youtube.com/iframe_api";
+    var firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+    var player;
+    var videoCompleted = false;
+
+    // YouTube API Ready Callback
+    function onYouTubeIframeAPIReady() {
+        const iframe = document.getElementById('lessonVideo');
+        
+        // Check if iframe exists and is a YouTube video
+        if (iframe && iframe.tagName === 'IFRAME' && iframe.src.includes('youtube.com')) {
+            // Extract video ID from iframe src
+            const videoId = extractYouTubeVideoId(iframe.src);
+            
+            if (videoId) {
+                // Replace iframe with YouTube Player
+                player = new YT.Player('lessonVideo', {
+                    videoId: videoId,
+                    playerVars: {
+                        'autoplay': 0,
+                        'controls': 1,
+                        'rel': 0,
+                        'modestbranding': 1
+                    },
+                    events: {
+                        'onStateChange': onPlayerStateChange
+                    }
+                });
+            }
+        }
+    }
+
+    // Extract YouTube Video ID from URL
+    function extractYouTubeVideoId(url) {
+        const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+        const match = url.match(regex);
+        return match ? match[1] : null;
+    }
+
+    // YouTube Player State Change Handler
+    function onPlayerStateChange(event) {
+        // YT.PlayerState.ENDED = 0
+        if (event.data === YT.PlayerState.ENDED && !videoCompleted) {
+            videoCompleted = true;
+            // Auto-trigger lesson completion
+            markLessonComplete();
+        }
+    }
+
     // Set progress bar width from data attribute
     document.addEventListener('DOMContentLoaded', function() {
         const progressBar = document.querySelector('.progress-bar[data-progress]');
@@ -182,7 +279,7 @@
         }
     });
 
-    // Mark Lesson as Complete via AJAX
+    // Mark Lesson as Complete via AJAX with Confetti and Course Completion
     function markLessonComplete() {
         fetch("{% url 'mark_lesson_complete' lesson.id %}", {
             method: 'POST',
@@ -194,14 +291,150 @@
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                alert('Success: Lesson marked as complete!');
-                window.location.reload();
+                // Update progress bar smoothly
+                const progressBar = document.querySelector('.progress-bar[data-progress]');
+                if (progressBar) {
+                    progressBar.style.width = data.progress_percentage + '%';
+                    progressBar.setAttribute('data-progress', data.progress_percentage);
+                }
+
+                // Check if course is 100% complete
+                if (data.course_completed && data.progress_percentage === 100) {
+                    // Trigger confetti animation
+                    triggerConfetti();
+                    
+                    // Redirect to review page after confetti
+                    setTimeout(function() {
+                        window.location.href = '/courses/course/{{ course.id }}/review/';
+                    }, 3000);
+                } else if (data.progress_percentage === 100 && !data.course_completed) {
+                    // All lessons done but course not marked complete - reload to show button
+                    alert('Success: All lessons completed! Click "Complete Course & Rate" to finish.');
+                    window.location.reload();
+                } else {
+                    // Regular lesson completion message
+                    alert('Success: Lesson marked as complete!');
+                    window.location.reload();
+                }
+            } else {
+                alert('Error: ' + (data.message || 'Failed to mark lesson as complete'));
             }
         })
-        .catch(err => console.error("Error:", err));
+        .catch(err => {
+            console.error("Error:", err);
+            alert('Error: Failed to mark lesson as complete');
+        });
     }
 
-    // Auto-detect video end
+    // Complete Course and Redirect to Rating Page
+    function completeCourseAndRate() {
+        fetch("{% url 'mark_lesson_complete' lesson.id %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                complete_course: true
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success && data.course_completed) {
+                // Trigger confetti animation
+                triggerConfetti();
+                
+                // Redirect to review page after confetti
+                setTimeout(function() {
+                    window.location.href = '/courses/course/{{ course.id }}/review/';
+                }, 3000);
+            } else {
+                alert('Error: ' + (data.message || 'Failed to complete course'));
+            }
+        })
+        .catch(err => {
+            console.error("Error:", err);
+            alert('Error: Failed to complete course');
+        });
+    }
+
+    // Confetti Animation
+    function triggerConfetti() {
+        var duration = 3 * 1000;
+        var animationEnd = Date.now() + duration;
+        var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 9999 };
+
+        function randomInRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        var interval = setInterval(function() {
+            var timeLeft = animationEnd - Date.now();
+
+            if (timeLeft <= 0) {
+                return clearInterval(interval);
+            }
+
+            var particleCount = 50 * (timeLeft / duration);
+            
+            // Burst from left
+            confetti(Object.assign({}, defaults, {
+                particleCount,
+                origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+            }));
+            
+            // Burst from right
+            confetti(Object.assign({}, defaults, {
+                particleCount,
+                origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+            }));
+        }, 250);
+    }
+
+    // Show Course Completion Modal
+    function showCourseCompletionModal(certificateId) {
+        const modal = document.createElement('div');
+        modal.className = 'modal fade show';
+        modal.style.display = 'block';
+        modal.style.backgroundColor = 'rgba(0, 0, 0, 0.5)';
+        modal.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow-lg">
+                    <div class="modal-header bg-gradient text-white border-0" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-trophy-fill me-2"></i>Congratulations!
+                        </h5>
+                    </div>
+                    <div class="modal-body text-center p-5">
+                        <div class="mb-4">
+                            <i class="bi bi-check-circle-fill text-success" style="font-size: 5rem;"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">Course Completed! 🎉</h4>
+                        <p class="text-muted mb-4">
+                            You've successfully completed all lessons in this course. 
+                            ${certificateId ? 'Your certificate is ready!' : ''}
+                        </p>
+                        <div class="d-grid gap-3">
+                            ${certificateId ? `
+                                <a href="/courses/certificate/${certificateId}/" class="btn btn-success btn-lg shadow-sm">
+                                    <i class="bi bi-award-fill me-2"></i>View Certificate
+                                </a>
+                            ` : ''}
+                            <a href="/courses/course/{{ course.id }}/review/" class="btn btn-primary btn-lg shadow-sm">
+                                <i class="bi bi-star-fill me-2"></i>Rate & Review Course
+                            </a>
+                            <button onclick="location.reload()" class="btn btn-outline-secondary">
+                                Continue Exploring
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+
+    // Auto-detect video end for HTML5 videos
     document.addEventListener('DOMContentLoaded', function() {
         const videoElement = document.getElementById('lessonVideo');
         const actions = document.getElementById('videoActions');
@@ -211,7 +444,10 @@
             if (videoElement.tagName === 'VIDEO') {
                 // HTML5 Video - detect when video ends
                 videoElement.addEventListener('ended', function() {
-                    actions.style.display = 'block';
+                    if (!videoCompleted) {
+                        videoCompleted = true;
+                        markLessonComplete();
+                    }
                 });
                 
                 // Also show button when video reaches 90% completion
@@ -221,12 +457,8 @@
                         actions.style.display = 'block';
                     }
                 });
-            } else {
-                // YouTube/Vimeo iframe - use timer (legacy)
-                setTimeout(() => {
-                    actions.style.display = 'block';
-                }, 10000);
             }
+            // YouTube videos are handled by YouTube IFrame API above
         }
 
         // Quiz Progress Tracking
