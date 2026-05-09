@@ -361,7 +361,7 @@ def take_quiz(request, lesson_id):
             f'You have reached the maximum number of attempts ({quiz.max_attempts}) for this quiz. '
             f'Please contact your instructor if you need additional attempts.'
         )
-        return redirect('lesson_view', lesson_id=lesson.id)
+        return redirect('lesson_view', slug=lesson.course.slug, lesson_id=lesson.id)
     
     # If in practice mode, allow unlimited attempts
     if is_practice_mode:
@@ -380,7 +380,7 @@ def take_quiz(request, lesson_id):
                 request,
                 'You have reached the maximum number of attempts for this quiz.'
             )
-            return redirect('lesson_view', lesson_id=lesson.id)
+            return redirect('lesson_view', slug=lesson.course.slug, lesson_id=lesson.id)
         
         # Check if this is practice mode
         is_practice = request.POST.get('is_practice', 'false') == 'true'
